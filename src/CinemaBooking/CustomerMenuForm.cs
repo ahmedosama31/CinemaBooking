@@ -1,0 +1,39 @@
+using System;
+using System.Windows.Forms;
+
+namespace CinemaBooking
+{
+    // Main menu for customers. Each button opens the form of one task.
+    // When you build your form, replace the MessageBox in your button with:
+    //     YourForm form = new YourForm();
+    //     form.Show();
+    public partial class CustomerMenuForm : Form
+    {
+        public CustomerMenuForm()
+        {
+            InitializeComponent();
+            welcomeLabel.Text = "Welcome, " + CurrentUser.FullName;
+        }
+
+        private void bookTicketsButton_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("Book tickets is not built yet.");
+        }
+
+        private void myBookingsButton_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("My bookings is not built yet.");
+        }
+
+        private void changePasswordButton_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("Change password is not built yet.");
+        }
+
+        private void signOutButton_Click(object sender, EventArgs e)
+        {
+            // Closing the menu takes the user back to the login form.
+            this.Close();
+        }
+    }
+}
