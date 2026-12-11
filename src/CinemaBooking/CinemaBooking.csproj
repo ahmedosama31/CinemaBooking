@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WinForms app on .NET Framework 4.8, same as the labs.
+       New .cs files are picked up automatically, so you never edit this file to add a form. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>CinemaBooking</RootNamespace>
+    <AssemblyName>CinemaBooking</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Chart control for the report screens -->
+    <Reference Include="System.Windows.Forms.DataVisualization" />
+  </ItemGroup>
+
+</Project>
