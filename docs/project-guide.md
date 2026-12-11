@@ -289,7 +289,7 @@ Reports use successful payments, refunds and tickets to show sales, refunds, net
 The final application will enforce these rules in the database, not only in the interface:
 
 - One current hold per seat: a unique screening-seat pair on SEAT_ALLOCATION, changed only inside a locking transaction.
-- One successful payment per booking: a unique index on the booking for payments with Status SUCCEEDED.
+- One successful payment per booking: the pay procedure only pays a PENDING booking.
 - One refund per payment: a unique payment link on REFUND.
 - Promotion limits: the promotion row is locked and its paid uses counted before a payment is saved.
 - Roles and audit: role checks on every ACCOUNT link, and audit entries written in the same transaction as the action.
@@ -313,7 +313,7 @@ This version has fifteen entities, twenty-one relationships and eighty attribute
 The ER design ([ER design](#er-design)) mapped to tables using the lecture's mapping algorithm.
 This is the basis for the Database Schema Report and for the `CREATE TABLE` script.
 
-Types are written in SQL Server style (`INT IDENTITY`, `NVARCHAR`, `BIT`, `DATETIME2`). For MySQL or PostgreSQL, swap them for `AUTO_INCREMENT`/`SERIAL`, `VARCHAR`, `BOOLEAN` and `DATETIME`/`TIMESTAMP`. Money is `DECIMAL(10,2)` in EGP.
+Types are written in SQL Server style (`INT IDENTITY`, `NVARCHAR`, `BIT`, `DATETIME`). For MySQL or PostgreSQL, swap them for `AUTO_INCREMENT`/`SERIAL`, `VARCHAR`, `BOOLEAN` and `DATETIME`/`TIMESTAMP`. Money is `DECIMAL(10,2)` in EGP.
 
 ### How the ER diagram was mapped
 
@@ -372,7 +372,7 @@ PK = primary key, FK = foreign key → referenced table, UQ = unique. `NULL` mar
 | Phone | NVARCHAR(20) NULL | |
 | Role | NVARCHAR(10) | CHECK IN ('CUSTOMER','CLERK','ADMIN') |
 | IsActive | BIT | default 1 |
-| CreatedByAccountID | INT NULL | FK → Account (must be ADMIN); NULL for customers and first admin |
+| CreatedByAccountID | INT NULL | FK → Account (must be ADMIN); NULL for customers and first admin. CHECK a CUSTOMER has no creator |
 
 #### Movie
 | Column | Type | Key / notes |
@@ -425,8 +425,8 @@ PK = primary key, FK = foreign key → referenced table, UQ = unique. `NULL` mar
 | ScreeningID | INT IDENTITY | PK |
 | MovieID | INT | FK → Movie |
 | AuditoriumID | INT | FK → Auditorium |
-| StartsAt | DATETIME2 | |
-| EndsAt | DATETIME2 | CHECK EndsAt > StartsAt; = StartsAt + duration |
+| StartsAt | DATETIME | |
+| EndsAt | DATETIME | CHECK EndsAt > StartsAt; = StartsAt + duration |
 | Format | NVARCHAR(4) | CHECK IN ('2D','3D','IMAX') |
 | BasePrice | DECIMAL(10,2) | CHECK >= 0 |
 | Status | NVARCHAR(10) | CHECK IN ('SCHEDULED','CANCELLED') |
@@ -438,8 +438,8 @@ PK = primary key, FK = foreign key → referenced table, UQ = unique. `NULL` mar
 | Code | NVARCHAR(30) | UQ (case-insensitive) |
 | Occasion | NVARCHAR(100) | |
 | DiscountPercent | DECIMAL(5,2) | CHECK > 0 AND <= 100 |
-| ValidFrom | DATETIME2 | |
-| ValidTo | DATETIME2 | CHECK ValidTo > ValidFrom |
+| ValidFrom | DATETIME | |
+| ValidTo | DATETIME | CHECK ValidTo > ValidFrom |
 | UsageLimit | INT | CHECK > 0 |
 | IsActive | BIT | |
 
@@ -451,7 +451,7 @@ PK = primary key, FK = foreign key → referenced table, UQ = unique. `NULL` mar
 | CustomerAccountID | INT NULL | FK → Account (must be CUSTOMER) |
 | SoldByAccountID | INT NULL | FK → Account (must be CLERK); NULL for online |
 | PromotionID | INT NULL | FK → Promotion |
-| BookedAt | DATETIME2 | |
+| BookedAt | DATETIME | |
 | Status | NVARCHAR(10) | CHECK IN ('PENDING','CONFIRMED','EXPIRED','CANCELLED') |
 | WalkInName | NVARCHAR(100) NULL | |
 | WalkInPhone | NVARCHAR(20) NULL | |
@@ -468,7 +468,7 @@ CHECK: exactly one of (CustomerAccountID) or (WalkInName and WalkInPhone) is fil
 | SeatID | INT | FK → Seat |
 | BookingID | INT NULL | FK → Booking (current holder) |
 | Status | NVARCHAR(10) | CHECK IN ('AVAILABLE','HELD','CONFIRMED','BLOCKED') |
-| HoldExpiresAt | DATETIME2 NULL | |
+| HoldExpiresAt | DATETIME NULL | |
 | | | **UQ (ScreeningID, SeatID)**: one position per seat per screening |
 
 CHECK: BookingID is NULL when Status is AVAILABLE or BLOCKED, and NOT NULL when HELD or CONFIRMED. HoldExpiresAt is NOT NULL only when HELD.
@@ -484,7 +484,7 @@ CHECK: BookingID is NULL when Status is AVAILABLE or BLOCKED, and NOT NULL when 
 | SurchargeAtSale | DECIMAL(10,2) | price snapshot |
 | ChargedPrice | DECIMAL(10,2) | CHECK >= 0 |
 | Status | NVARCHAR(5) | CHECK IN ('VALID','USED','VOID') |
-| UsedAt | DATETIME2 NULL | |
+| UsedAt | DATETIME NULL | |
 
 CHECK: Status = 'USED' exactly when UsedAt and ValidatedByAccountID are NOT NULL.
 
@@ -496,7 +496,7 @@ CHECK: Status = 'USED' exactly when UsedAt and ValidatedByAccountID are NOT NULL
 | ValidFrom | DATE | |
 | ValidTo | DATE | CHECK ValidTo > ValidFrom |
 | TimeFrom | TIME NULL | |
-| TimeTo | TIME NULL | CHECK both NULL or both NOT NULL |
+| TimeTo | TIME NULL | CHECK both NULL, or both set with TimeTo > TimeFrom (a rule can't cross midnight; split it in two) |
 | DayType | NVARCHAR(7) NULL | CHECK IN ('WEEKDAY','WEEKEND') |
 | Format | NVARCHAR(4) NULL | CHECK IN ('2D','3D','IMAX') |
 | AdjustmentAmount | DECIMAL(10,2) | may be negative (discount) |
@@ -515,19 +515,19 @@ CHECK: Status = 'USED' exactly when UsedAt and ValidatedByAccountID are NOT NULL
 | PaymentID | INT IDENTITY | PK |
 | BookingID | INT | FK → Booking |
 | RecordedByAccountID | INT NULL | FK → Account (must be CLERK); NULL for online |
-| AttemptedAt | DATETIME2 | |
+| AttemptedAt | DATETIME | |
 | Amount | DECIMAL(10,2) | CHECK >= 0 |
 | Method | NVARCHAR(4) | CHECK IN ('CARD','CASH') |
 | Status | NVARCHAR(9) | CHECK IN ('SUCCEEDED','FAILED') |
 
-CHECK: Method = 'CASH' requires RecordedByAccountID. One successful payment per booking: a unique index on Payment(BookingID) WHERE Status = 'SUCCEEDED', and the pay procedure only pays a PENDING booking.
+CHECK: Method = 'CASH' requires RecordedByAccountID. One successful payment per booking: the pay procedure only pays a PENDING booking.
 
 #### Refund
 | Column | Type | Key / notes |
 |---|---|---|
 | RefundID | INT IDENTITY | PK |
 | PaymentID | INT | FK → Payment, **UQ**: one refund per payment |
-| RefundedAt | DATETIME2 | |
+| RefundedAt | DATETIME | |
 | Amount | DECIMAL(10,2) | = Payment.Amount |
 
 #### AuditLog
@@ -535,7 +535,7 @@ CHECK: Method = 'CASH' requires RecordedByAccountID. One successful payment per 
 |---|---|---|
 | AuditID | INT IDENTITY | PK |
 | ActorAccountID | INT | FK → Account (must be CLERK or ADMIN) |
-| ActionAt | DATETIME2 | |
+| ActionAt | DATETIME | |
 | ActionType | NVARCHAR(30) | CHECK IN ('BOOKING_CANCELLED','SCREENING_CANCELLED','PRICE_CHANGED','PROMOTION_CHANGED','ACCOUNT_DEACTIVATED') |
 | TargetType | NVARCHAR(20) | CHECK IN ('BOOKING','SCREENING','SEAT_CATEGORY','PRICING_RULE','PROMOTION','ACCOUNT') |
 | TargetReference | INT | ID in the table named by TargetType (validated by the app, not an FK) |
@@ -585,7 +585,8 @@ The design is in [ER design](#er-design) and the tables are in [Relational schem
 - [ ] `Booking.SoldByAccountID` (nullable FK): set for counter sales, NULL for online. Required when WalkInName is set.
 - [ ] `Payment.RecordedByAccountID` (nullable FK): set for counter payments.
 - [ ] `Ticket.ValidatedByAccountID` (nullable FK): set together with `UsedAt`.
-- [ ] `Account.CreatedByAccountID` (nullable self FK): set for staff, NULL for customers and the first admin.
+- [ ] `Account.CreatedByAccountID` (nullable self FK): set for staff, NULL for customers and the first admin. A CHECK refuses a customer with a creator.
+- [ ] `PricingRule.TimeFrom` / `TimeTo`: both NULL, or both set with TimeTo after TimeFrom. A late-night rule like 22:00-02:00 must be two rules (22:00-23:59 and 00:00-02:00).
 - [ ] `Ticket.BasePriceAtSale`, `Ticket.SurchargeAtSale`: copy them at payment time, never recompute later.
 - [ ] `AuditLog.OldValue`, `AuditLog.NewValue` (nvarchar, nullable), e.g. `BasePrice=120.00` → `BasePrice=150.00`.
 - [ ] `Screening.EndsAt` is stored (StartsAt + DurationMinutes at creation time).
@@ -610,7 +611,7 @@ The design is in [ER design](#er-design) and the tables are in [Relational schem
 ### Rules the database must enforce
 
 - [ ] **One hold per seat:** `UNIQUE (ScreeningID, SeatID)` on SeatAllocation. The hold seats procedure only takes seats that are still AVAILABLE, in one transaction.
-- [ ] **One successful payment per booking:** a unique index on Payment(BookingID) for SUCCEEDED payments, and the pay procedure only pays a PENDING booking.
+- [ ] **One successful payment per booking:** the pay procedure only pays a PENDING booking.
 - [ ] **One refund per payment:** `UNIQUE (PaymentID)` on Refund.
 - [ ] **Promotion limit:** the pay procedure locks the promotion, counts the paid bookings that used the code and refuses it once the limit is reached.
 - [ ] **Roles on links:** a trigger on each table that links to an account checks the role:
