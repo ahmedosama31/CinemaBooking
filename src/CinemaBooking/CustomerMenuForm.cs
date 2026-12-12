@@ -22,7 +22,8 @@ namespace CinemaBooking
 
         private void myBookingsButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("My bookings is not built yet.");
+            MyBookingsForm form = new MyBookingsForm();
+            form.Show();
         }
 
         private void changePasswordButton_Click(object sender, EventArgs e)

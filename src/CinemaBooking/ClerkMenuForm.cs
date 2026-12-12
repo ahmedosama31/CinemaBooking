@@ -22,7 +22,8 @@ namespace CinemaBooking
 
         private void findBookingButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Find booking is not built yet.");
+            FindBookingForm form = new FindBookingForm();
+            form.Show();
         }
 
         private void validateTicketButton_Click(object sender, EventArgs e)
