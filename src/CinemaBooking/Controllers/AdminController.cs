@@ -4,7 +4,7 @@ using System.Data;
 
 namespace CinemaBooking
 {
-    // Member 4: Admin setup (movies, genres, halls, seat categories, seats, screenings,
+    // Admin setup (movies, genres, halls, seat categories, seats, screenings,
     // pricing rules, promotions) and cancel screening.
     public partial class Controller
     {
@@ -15,9 +15,12 @@ namespace CinemaBooking
             string query =
                 "SELECT m.MovieID, m.Title, m.DurationMinutes AS [Duration (min)], " +
                 "m.AgeRating AS [Age Rating], m.IsPublished AS Published, " +
-                "ISNULL(STUFF((SELECT ', ' + g.Name FROM MovieGenre mg JOIN Genre g ON mg.GenreID = g.GenreID " +
-                "WHERE mg.MovieID = m.MovieID ORDER BY g.Name FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, ''), '') AS Genres " +
-                "FROM Movie m ORDER BY m.Title;";
+                "STRING_AGG(g.Name, ', ') AS Genres " +
+                "FROM Movie m " +
+                "LEFT JOIN MovieGenre mg ON mg.MovieID = m.MovieID " +
+                "LEFT JOIN Genre g ON g.GenreID = mg.GenreID " +
+                "GROUP BY m.MovieID, m.Title, m.DurationMinutes, m.AgeRating, m.IsPublished " +
+                "ORDER BY m.Title;";
             return dbMan.ExecuteReader(query);
         }
 
@@ -323,16 +326,16 @@ namespace CinemaBooking
 
         // ===== Promotions =====
 
+        // Used = bookings with a successful payment (a refund does not give the use back).
         public DataTable GetPromotionsWithUsage()
         {
             string query =
                 "SELECT p.PromotionID, p.Code, p.Occasion, p.DiscountPercent AS [Discount %], " +
                 "p.ValidFrom AS [Valid From], p.ValidTo AS [Valid To], " +
-                "COUNT(CASE WHEN b.Status = 'CONFIRMED' THEN 1 END) AS Used, " +
+                "(SELECT COUNT(*) FROM Booking b JOIN Payment pay ON pay.BookingID = b.BookingID " +
+                " WHERE b.PromotionID = p.PromotionID AND pay.Status = 'SUCCEEDED') AS Used, " +
                 "p.UsageLimit AS [Limit], p.IsActive AS Active " +
                 "FROM Promotion p " +
-                "LEFT JOIN Booking b ON b.PromotionID = p.PromotionID " +
-                "GROUP BY p.PromotionID, p.Code, p.Occasion, p.DiscountPercent, p.ValidFrom, p.ValidTo, p.UsageLimit, p.IsActive " +
                 "ORDER BY p.ValidTo DESC, p.Code;";
             return dbMan.ExecuteReader(query);
         }
@@ -347,8 +350,8 @@ namespace CinemaBooking
                 { "@Code", code.Trim().ToUpper() },
                 { "@Occasion", occasion.Trim() },
                 { "@DiscountPercent", discountPercent },
-                { "@ValidFrom", validFrom },
-                { "@ValidTo", validTo },
+                { "@ValidFrom", validFrom.Date },
+                { "@ValidTo", validTo.Date.AddDays(1).AddSeconds(-1) },   // the code works until the end of that day
                 { "@UsageLimit", usageLimit },
                 { "@ActorAccountID", actorAccountId }
             };
@@ -365,8 +368,8 @@ namespace CinemaBooking
                 { "@PromotionID", promotionId },
                 { "@Occasion", occasion.Trim() },
                 { "@DiscountPercent", discountPercent },
-                { "@ValidFrom", validFrom },
-                { "@ValidTo", validTo },
+                { "@ValidFrom", validFrom.Date },
+                { "@ValidTo", validTo.Date.AddDays(1).AddSeconds(-1) },   // the code works until the end of that day
                 { "@UsageLimit", usageLimit },
                 { "@IsActive", isActive },
                 { "@ActorAccountID", actorAccountId }

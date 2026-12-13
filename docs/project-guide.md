@@ -551,7 +551,7 @@ These are enforced in transactions (stored procedures or the backend), as listed
   - A booking's allocations and tickets belong to its screening.
   - An allocation's seat is in the screening's auditorium.
 - **No overlapping screenings:** reject a SCHEDULED screening in the same auditorium whose time overlaps.
-- **Promotion limit:** count of CONFIRMED bookings using the promotion must not exceed UsageLimit (lock the promotion row).
+- **Promotion limit:** count of bookings using the promotion that have a successful payment (refunds do not give the use back) must not exceed UsageLimit (lock the promotion row).
 - **Money equalities:** `TotalAmount = SUM(ChargedPrice)` = successful payment amount; `Refund.Amount = Payment.Amount`.
 - **Hold expiry:** HELD allocations past HoldExpiresAt are released before any seat operation; their booking becomes EXPIRED.
 - **Audit:** the log row is inserted in the same transaction as the action, and the application never updates or deletes it.

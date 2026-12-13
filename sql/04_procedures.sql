@@ -85,7 +85,7 @@ BEGIN
 END
 GO
 
--- ===== Create screening (Member 4) =====
+-- ===== Create screening =====
 -- Schedules a screening for a published movie in an auditorium that has usable seats.
 -- Rejects overlapping SCHEDULED screenings in the same auditorium (back-to-back is allowed).
 -- Creates one SeatAllocation row per physical seat (AVAILABLE if usable, BLOCKED if damaged).
@@ -166,7 +166,7 @@ BEGIN
 END
 GO
 
--- ===== Cancel screening (Member 4) =====
+-- ===== Cancel screening =====
 -- Cancels a future SCHEDULED screening: blocks all its seats, cancels all its bookings,
 -- voids all their tickets (including USED tickets), refunds all unrefunded succeeded payments,
 -- and writes an AuditLog row in the same transaction.
@@ -241,7 +241,7 @@ BEGIN
 END
 GO
 
--- ===== Damaged / repaired seats & adding seats (Member 4) =====
+-- ===== Damaged / repaired seats & adding seats =====
 -- Marks a seat damaged (IsUsable = 0) or repaired (IsUsable = 1) and updates future SCHEDULED screenings.
 -- Held or sold seats remain untouched; past screenings are never modified.
 -- Example: EXEC sp_SetSeatUsability @SeatID = 8, @IsUsable = 1;
@@ -337,7 +337,7 @@ BEGIN
 END
 GO
 
--- ===== Audited admin price & promotion updates (Member 4) =====
+-- ===== Audited admin price & promotion updates =====
 
 -- Updates a scheduled screening's BasePrice and writes an AuditLog entry.
 CREATE PROCEDURE sp_UpdateScreeningBasePrice
@@ -594,7 +594,7 @@ BEGIN
 END
 GO
 
--- Updates a promotion code (preventing UsageLimit below confirmed uses) and logs it in AuditLog.
+-- Updates a promotion code (preventing UsageLimit below paid uses) and logs it in AuditLog.
 CREATE PROCEDURE sp_UpdatePromotion
     @PromotionID     INT,
     @Occasion        NVARCHAR(100),
@@ -631,10 +631,12 @@ BEGIN
         IF @OldLimit IS NULL
             THROW 50065, 'Promotion not found.', 1;
 
+        -- A use = a booking with a successful payment. Refunds do not give the use back.
         SELECT @UsedCount = COUNT(*)
-        FROM Booking
-        WHERE PromotionID = @PromotionID
-          AND Status = 'CONFIRMED';
+        FROM Booking b
+        JOIN Payment p ON p.BookingID = b.BookingID
+        WHERE b.PromotionID = @PromotionID
+          AND p.Status = 'SUCCEEDED';
 
         IF @UsageLimit < @UsedCount
             THROW 50066, 'Usage limit cannot be lowered below the number of times the code has already been used.', 1;

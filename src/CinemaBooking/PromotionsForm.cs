@@ -46,7 +46,7 @@ namespace CinemaBooking
             validToPicker.Value = Convert.ToDateTime(row.Cells["Valid To"].Value);
             limitNum.Value = Convert.ToDecimal(row.Cells["Limit"].Value);
             activeCheck.Checked = Convert.ToBoolean(row.Cells["Active"].Value);
-            usedValueLbl.Text = "Confirmed uses: " + row.Cells["Used"].Value + " / " + row.Cells["Limit"].Value;
+            usedValueLbl.Text = "Paid uses: " + row.Cells["Used"].Value + " / " + row.Cells["Limit"].Value;
         }
 
         private bool ValidatePromoInputs(bool isCreate)
@@ -66,9 +66,9 @@ namespace CinemaBooking
                 MessageBox.Show("Discount percent must be between 0.01 and 100.");
                 return false;
             }
-            if (validToPicker.Value <= validFromPicker.Value)
+            if (validToPicker.Value.Date < validFromPicker.Value.Date)
             {
-                MessageBox.Show("Valid To must be after Valid From.");
+                MessageBox.Show("Valid To cannot be before Valid From.");
                 return false;
             }
             if (limitNum.Value <= 0)
@@ -144,7 +144,7 @@ namespace CinemaBooking
             validToPicker.Value = DateTime.Today.AddMonths(1);
             limitNum.Value = 100;
             activeCheck.Checked = true;
-            usedValueLbl.Text = "Confirmed uses: —";
+            usedValueLbl.Text = "Paid uses: —";
         }
 
         private void PromotionsForm_FormClosed(object sender, FormClosedEventArgs e)
