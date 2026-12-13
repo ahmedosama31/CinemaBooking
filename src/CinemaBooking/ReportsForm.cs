@@ -75,7 +75,7 @@ namespace CinemaBooking
                 case 3:
                     dt = controllerObj.ReportSalesByGenre(from, to);
                     basis = "Sales on the payment date, refunds on the refund date. A movie with two genres counts in both.";
-                    xColumn = "Genre"; yColumn = "Net"; chartType = SeriesChartType.Pie;
+                    xColumn = "Genre"; yColumn = "Net"; chartType = SeriesChartType.Bar;
                     break;
                 case 4:
                     dt = controllerObj.ReportPromotionUsage(from, to);
@@ -104,7 +104,7 @@ namespace CinemaBooking
                 MessageBox.Show("No data for this report in these dates.");
         }
 
-        // One series: a bar/slice for every row, labelled by xColumn, sized by yColumn
+        // One series: a bar for every row, labelled by xColumn, sized by yColumn
         private void DrawChart(DataTable dt, string xColumn, string yColumn, SeriesChartType chartType)
         {
             reportChart.Series.Clear();
@@ -118,11 +118,23 @@ namespace CinemaBooking
             series.IsValueShownAsLabel = true;
             foreach (DataRow r in dt.Rows)
             {
-                string x = r[xColumn] is DateTime ? ((DateTime)r[xColumn]).ToShortDateString() : r[xColumn].ToString();
+                string x = r[xColumn].ToString();
+                if (r[xColumn] is DateTime)
+                    x = ((DateTime)r[xColumn]).ToShortDateString();
+                // Occupancy has a bar per screening, so add its start time: "Inception (15/12 18:00)"
+                if (dt.Columns.Contains("Starts At"))
+                    x += " (" + ((DateTime)r["Starts At"]).ToString("dd/MM HH:mm") + ")";
                 double y = r[yColumn] == DBNull.Value ? 0 : Convert.ToDouble(r[yColumn]);
                 series.Points.AddXY(x, y);
             }
             reportChart.Series.Add(series);
+
+            // A label under every bar (slanted on column charts, so long labels fit)
+            reportChart.ChartAreas[0].AxisX.Interval = 1;
+            if (chartType == SeriesChartType.Column)
+                reportChart.ChartAreas[0].AxisX.LabelStyle.Angle = -45;
+            else
+                reportChart.ChartAreas[0].AxisX.LabelStyle.Angle = 0;
         }
 
         private void ReportsForm_FormClosed(object sender, FormClosedEventArgs e)

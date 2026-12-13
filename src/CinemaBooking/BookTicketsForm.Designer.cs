@@ -30,6 +30,7 @@ namespace CinemaBooking
             this.seatsLabel = new System.Windows.Forms.Label();
             this.seatMap = new CinemaBooking.SeatMapControl();
             this.chosenLabel = new System.Windows.Forms.Label();
+            this.totalLabel = new System.Windows.Forms.Label();
             this.promoLabel = new System.Windows.Forms.Label();
             this.promoTxtbox = new System.Windows.Forms.TextBox();
             this.checkPromoBtn = new System.Windows.Forms.Button();
@@ -158,10 +159,19 @@ namespace CinemaBooking
             this.chosenLabel.TabIndex = 11;
             this.chosenLabel.Text = "Chosen seats: none";
             //
+            // totalLabel
+            //
+            this.totalLabel.AutoSize = true;
+            this.totalLabel.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold);
+            this.totalLabel.Location = new System.Drawing.Point(21, 552);
+            this.totalLabel.Name = "totalLabel";
+            this.totalLabel.Size = new System.Drawing.Size(0, 17);
+            this.totalLabel.TabIndex = 18;
+            //
             // promoLabel
             //
             this.promoLabel.AutoSize = true;
-            this.promoLabel.Location = new System.Drawing.Point(21, 560);
+            this.promoLabel.Location = new System.Drawing.Point(21, 585);
             this.promoLabel.Name = "promoLabel";
             this.promoLabel.Size = new System.Drawing.Size(115, 13);
             this.promoLabel.TabIndex = 12;
@@ -170,15 +180,16 @@ namespace CinemaBooking
             // promoTxtbox
             //
             this.promoTxtbox.CharacterCasing = System.Windows.Forms.CharacterCasing.Upper;
-            this.promoTxtbox.Location = new System.Drawing.Point(24, 577);
+            this.promoTxtbox.Location = new System.Drawing.Point(24, 602);
             this.promoTxtbox.MaxLength = 30;
             this.promoTxtbox.Name = "promoTxtbox";
             this.promoTxtbox.Size = new System.Drawing.Size(150, 20);
             this.promoTxtbox.TabIndex = 13;
+            this.promoTxtbox.TextChanged += new System.EventHandler(this.promoTxtbox_TextChanged);
             //
             // checkPromoBtn
             //
-            this.checkPromoBtn.Location = new System.Drawing.Point(182, 575);
+            this.checkPromoBtn.Location = new System.Drawing.Point(182, 600);
             this.checkPromoBtn.Name = "checkPromoBtn";
             this.checkPromoBtn.Size = new System.Drawing.Size(90, 24);
             this.checkPromoBtn.TabIndex = 14;
@@ -188,7 +199,7 @@ namespace CinemaBooking
             //
             // holdBtn
             //
-            this.holdBtn.Location = new System.Drawing.Point(568, 565);
+            this.holdBtn.Location = new System.Drawing.Point(568, 590);
             this.holdBtn.Name = "holdBtn";
             this.holdBtn.Size = new System.Drawing.Size(140, 35);
             this.holdBtn.TabIndex = 15;
@@ -199,7 +210,7 @@ namespace CinemaBooking
             // payBtn
             //
             this.payBtn.Enabled = false;
-            this.payBtn.Location = new System.Drawing.Point(714, 565);
+            this.payBtn.Location = new System.Drawing.Point(714, 590);
             this.payBtn.Name = "payBtn";
             this.payBtn.Size = new System.Drawing.Size(150, 35);
             this.payBtn.TabIndex = 16;
@@ -211,7 +222,7 @@ namespace CinemaBooking
             //
             this.holdLabel.AutoSize = true;
             this.holdLabel.Font = new System.Drawing.Font("Segoe UI", 11F, System.Drawing.FontStyle.Bold);
-            this.holdLabel.Location = new System.Drawing.Point(565, 610);
+            this.holdLabel.Location = new System.Drawing.Point(565, 635);
             this.holdLabel.Name = "holdLabel";
             this.holdLabel.Size = new System.Drawing.Size(0, 20);
             this.holdLabel.TabIndex = 17;
@@ -226,7 +237,7 @@ namespace CinemaBooking
             this.AcceptButton = this.searchBtn;
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(888, 645);
+            this.ClientSize = new System.Drawing.Size(888, 670);
             this.Controls.Add(this.titleLabel);
             this.Controls.Add(this.titleSearchLabel);
             this.Controls.Add(this.titleTxtbox);
@@ -239,6 +250,7 @@ namespace CinemaBooking
             this.Controls.Add(this.seatsLabel);
             this.Controls.Add(this.seatMap);
             this.Controls.Add(this.chosenLabel);
+            this.Controls.Add(this.totalLabel);
             this.Controls.Add(this.promoLabel);
             this.Controls.Add(this.promoTxtbox);
             this.Controls.Add(this.checkPromoBtn);
@@ -272,6 +284,7 @@ namespace CinemaBooking
         private System.Windows.Forms.Label seatsLabel;
         private SeatMapControl seatMap;
         private System.Windows.Forms.Label chosenLabel;
+        private System.Windows.Forms.Label totalLabel;
         private System.Windows.Forms.Label promoLabel;
         private System.Windows.Forms.TextBox promoTxtbox;
         private System.Windows.Forms.Button checkPromoBtn;

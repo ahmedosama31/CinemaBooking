@@ -117,40 +117,54 @@ namespace CinemaBooking
             UpdateChosenLabel();
         }
 
-        // The price breakdown of the chosen seats:
-        //   Chosen seats: B1 (100.00 + 0.00 + 20.00 = 120.00), ...
-        //   Seat price = base price + seat category surcharge + pricing rules (3D glasses +20.00)
-        //   Subtotal 240.00 EGP   Promo 10% -24.00 EGP   Total 216.00 EGP
+        // The price breakdown of the chosen seats, for example:
+        //   Chosen seats: A1 140.00, D6 190.00
+        //   Seat price = base price 120.00 + seat surcharge (Standard 0.00, Premium 50.00) + pricing rules (3D glasses +20.00)
+        // and in totalLabel:  Subtotal 330.00 EGP   Promo 10% -33.00 EGP   Total 297.00 EGP
         private void UpdateChosenLabel()
         {
             if (seats == null || seatMap.SelectedSeatIds.Count == 0)
             {
                 chosenLabel.Text = "Chosen seats: none";
+                totalLabel.Text = "";
                 return;
             }
 
             string seatsText = "";
+            string surchargesText = "";
+            string basePrice = "";
             decimal subtotal = 0;
             foreach (DataRow r in seats.Rows)
             {
                 if (seatMap.SelectedSeatIds.Contains(Convert.ToInt32(r["SeatID"])))
                 {
-                    seatsText += (seatsText == "" ? "" : ", ") + r["RowLabel"] + r["SeatNumber"] +
-                                 " (" + r["BasePrice"] + " + " + r["Surcharge"] + " + " + r["RulesAmount"] + " = " + r["SeatPrice"] + ")";
+                    seatsText += (seatsText == "" ? "" : ", ") + r["RowLabel"] + r["SeatNumber"] + " " + r["SeatPrice"];
                     subtotal += Convert.ToDecimal(r["SeatPrice"]);
+                    basePrice = r["BasePrice"].ToString();
+
+                    // each seat category once, e.g. "Standard 0.00"
+                    string category = r["CategoryName"] + " " + r["Surcharge"];
+                    if (!surchargesText.Contains(category))
+                        surchargesText += (surchargesText == "" ? "" : ", ") + category;
                 }
             }
 
-            decimal discount = Math.Round(subtotal * promoPercent / 100, 2);
-            string totalText = "Subtotal " + subtotal + " EGP";
-            if (discount > 0)
-                totalText += "   Promo " + promoPercent.ToString("0.##") + "% -" + discount + " EGP";
-            totalText += "   Total " + (subtotal - discount) + " EGP";
-
             chosenLabel.Text = "Chosen seats: " + seatsText + "\n" +
-                               "Seat price = base price + seat category surcharge + pricing rules (" +
-                               (rulesText == "" ? "no rules apply" : rulesText) + ")\n" +
-                               totalText;
+                               "Seat price = base price " + basePrice + " + seat surcharge (" + surchargesText + ")" +
+                               " + pricing rules (" + (rulesText == "" ? "none" : rulesText) + ")";
+
+            decimal discount = Math.Round(subtotal * promoPercent / 100, 2);
+            totalLabel.Text = "Subtotal " + subtotal + " EGP";
+            if (discount > 0)
+                totalLabel.Text += "   Promo " + promoPercent.ToString("0.##") + "% -" + discount + " EGP";
+            totalLabel.Text += "   Total " + (subtotal - discount) + " EGP";
+        }
+
+        // A changed code has not been checked yet, so stop showing the old discount
+        private void promoTxtbox_TextChanged(object sender, EventArgs e)
+        {
+            promoPercent = 0;
+            UpdateChosenLabel();
         }
 
         private void checkPromoBtn_Click(object sender, EventArgs e)
@@ -189,6 +203,11 @@ namespace CinemaBooking
             if (seatMap.SelectedSeatIds.Count == 0)
             {
                 MessageBox.Show("Please choose at least one seat.");
+                return;
+            }
+            if (promoTxtbox.Text.Trim() != "" && controllerObj.GetPromoDiscount(promoTxtbox.Text) < 0)
+            {
+                MessageBox.Show("This promo code is not valid, has expired, or has no uses left. Change it or clear it.");
                 return;
             }
 
