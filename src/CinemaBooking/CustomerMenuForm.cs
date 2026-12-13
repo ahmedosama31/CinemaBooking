@@ -17,7 +17,8 @@ namespace CinemaBooking
 
         private void bookTicketsButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Book tickets is not built yet.");
+            BookTicketsForm form = new BookTicketsForm();
+            form.Show();
         }
 
         private void myBookingsButton_Click(object sender, EventArgs e)

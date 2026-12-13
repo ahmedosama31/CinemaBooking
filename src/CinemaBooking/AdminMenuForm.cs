@@ -58,12 +58,14 @@ namespace CinemaBooking
 
         private void reportsButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Reports is not built yet.");
+            ReportsForm form = new ReportsForm();
+            form.Show();
         }
 
         private void auditTrailButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Audit trail is not built yet.");
+            AuditTrailForm form = new AuditTrailForm();
+            form.Show();
         }
 
         private void changePasswordButton_Click(object sender, EventArgs e)

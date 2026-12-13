@@ -114,8 +114,9 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
+        -- Lock the screening, so two holds on it run one after the other
         SELECT @Status = Status, @StartsAt = StartsAt
-        FROM Screening
+        FROM Screening WITH (UPDLOCK, HOLDLOCK)
         WHERE ScreeningID = @ScreeningID;
 
         IF @Status IS NULL

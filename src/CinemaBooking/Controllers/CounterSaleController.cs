@@ -22,12 +22,12 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // The seats of one screening for the seat map. A hold whose 10 minutes are over is shown as AVAILABLE.
+        // The seats of one screening for the seat map, with each seat's price (see vw_SeatPrice).
+        // A hold whose 10 minutes are over is shown as AVAILABLE.
         public DataTable GetSeatMap(int screeningId)
         {
-            string query = "SELECT SeatID, RowLabel, SeatNumber, CategoryName, Surcharge, " +
-                           "CASE WHEN Status = 'HELD' AND HoldExpiresAt < GETDATE() THEN 'AVAILABLE' ELSE Status END AS Status " +
-                           "FROM vw_SeatMap WHERE ScreeningID = @ScreeningID ORDER BY RowLabel, SeatNumber;";
+            string query = "SELECT SeatID, RowLabel, SeatNumber, CategoryName, BasePrice, Surcharge, RulesAmount, SeatPrice, Status " +
+                           "FROM vw_SeatPrice WHERE ScreeningID = @ScreeningID ORDER BY RowLabel, SeatNumber;";
             var p = new Dictionary<string, object> { { "@ScreeningID", screeningId } };
             return dbMan.ExecuteReader(query, p);
         }

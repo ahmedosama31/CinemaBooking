@@ -11,7 +11,6 @@ namespace CinemaBooking
     {
         Controller controllerObj;
         int selectedScreeningId = 0;
-        decimal selectedBasePrice = 0;
         DataTable seats;
         int heldBookingId = 0;
 
@@ -55,7 +54,6 @@ namespace CinemaBooking
                 return;
 
             selectedScreeningId = Convert.ToInt32(screeningsGrid.CurrentRow.Cells["ScreeningID"].Value);
-            selectedBasePrice = Convert.ToDecimal(screeningsGrid.CurrentRow.Cells["Base Price"].Value);
             LoadSeatMap();
         }
 
@@ -71,8 +69,8 @@ namespace CinemaBooking
             UpdateChosenLabel();
         }
 
-        // Shows the chosen seats and a price quote (base price + seat surcharge).
-        // Time, day and format rules and the promo discount are added when the booking is paid.
+        // Shows the chosen seats and their price (base price + seat surcharge + pricing rules).
+        // The promo discount is taken off when the booking is paid.
         private void UpdateChosenLabel()
         {
             if (seats == null || seatMap.SelectedSeatIds.Count == 0)
@@ -88,10 +86,10 @@ namespace CinemaBooking
                 if (seatMap.SelectedSeatIds.Contains(Convert.ToInt32(r["SeatID"])))
                 {
                     names += r["RowLabel"].ToString() + r["SeatNumber"] + " ";
-                    total += selectedBasePrice + Convert.ToDecimal(r["Surcharge"]);
+                    total += Convert.ToDecimal(r["SeatPrice"]);
                 }
             }
-            chosenLabel.Text = "Chosen seats: " + names + "   Price before pricing rules and promo: " + total + " EGP";
+            chosenLabel.Text = "Chosen seats: " + names + "   Price before promo: " + total + " EGP";
         }
 
         private void registeredRadio_CheckedChanged(object sender, EventArgs e)

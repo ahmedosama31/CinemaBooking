@@ -33,7 +33,7 @@ namespace CinemaBooking
             get { return selectedSeatIds; }
         }
 
-        // Draws the seats. The table needs the columns SeatID, RowLabel, SeatNumber, CategoryName, Surcharge and Status
+        // Draws the seats. The table needs the columns SeatID, RowLabel, SeatNumber, CategoryName, SeatPrice and Status
         // (Controller.GetSeatMap returns exactly that).
         public void LoadSeats(DataTable seats)
         {
@@ -66,7 +66,7 @@ namespace CinemaBooking
                 seatButton.Enabled = (status == "AVAILABLE");
                 seatButton.Tag = Convert.ToInt32(r["SeatID"]);
                 seatButton.Click += seatButton_Click;
-                seatToolTip.SetToolTip(seatButton, r["CategoryName"] + ", surcharge " + r["Surcharge"]);
+                seatToolTip.SetToolTip(seatButton, r["CategoryName"] + ", " + r["SeatPrice"] + " EGP");
                 Controls.Add(seatButton);
             }
         }
