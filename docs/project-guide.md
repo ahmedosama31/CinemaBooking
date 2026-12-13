@@ -642,16 +642,16 @@ The full feature list is in [Requirements](#requirements). Tables are in [Relati
 
 | | Member 1 | Member 2 | Member 3 | Member 4 |
 |---|---|---|---|---|
-| **Main procedure** | Hold seats (10-minute hold, all seats or none) | Pay (tickets with saved prices, promo limit, totals) | Cancel booking (refund, void tickets, free seats, audit) | Create screening (overlap check, seats for the screening) |
+| **Main procedure** | Pricing views (matching price rules, price of each seat), used by pay and the booking screens | Pay (tickets with saved prices, promo limit, totals) | Cancel booking (refund, void tickets, free seats, audit); hold seats (10-minute hold, all seats or none) | Create screening (overlap check, seats for the screening) |
 | **Second big part** | 7 report queries (statistical, detailed, managerial) | Triggers: role checks on every account link, audit log can't be edited | Tables script (all tables with keys and constraints) | Cancel screening procedure (refund everyone, block seats, audit) |
-| **Medium part** | Pricing views (matching price rules, seat prices) | Release expired holds procedure, ticket validation | Screen views (schedule, seat map, booking and ticket details) | Admin setup with audit rows (movies, halls, seats, pricing rules, promotions) |
+| **Medium part** | Promo check at checkout (valid code, show the discount before paying) | Release expired holds procedure, ticket validation | Screen views (schedule, seat map, booking and ticket details) | Admin setup with audit rows (movies, halls, seats, pricing rules, promotions) |
 | **Small part** | Audit trail search | Accounts (sign up, login, change password, staff accounts, deactivate) | My bookings, find booking | Damaged/repaired seats, promo usage |
-| **Forms** | Customer booking (browse, screenings, seat map, timer, promo), reports with charts, audit trail | Login, sign up, change password, payment, staff accounts, validate ticket | Main menus per role, my bookings, find booking, cancel booking | Admin setup forms (movies, halls, seats, screenings, pricing rules, promotions), cancel screening |
+| **Forms** | Customer booking (browse, screenings, seat map, timer, promo), reports with charts, audit trail | Login, sign up, change password, payment, staff accounts, validate ticket | Main menus per role, my bookings, find booking, cancel booking, counter sale (find screenings, seat map, registered or walk-in customer, promo) | Admin setup forms (movies, halls, seats, screenings, pricing rules, promotions), cancel screening |
 
 ### Shared pieces
 
 - **Project setup:** the repo already has the Visual Studio solution (lab-style `DBManager.cs` with parameters, `Controller.cs`, the `CurrentUser` class, a login form to start from). **Member 3 goes first** with the tables script and the main menu form per role. Everyone builds on these.
-- **Seat map:** Member 1 builds it as one reusable control (a button per seat, colored by status). The clerk's counter sale reuses it.
+- **Seat map:** Member 3 built it as one reusable control, `SeatMapControl` (a button per seat, colored by status), for the counter sale. The customer booking form reuses it.
 - **Seed data:** at least 20 rows in the major tables. Everyone adds rows for the tables their features use. Only the first admin is inserted by hand.
 - **Schema report (5%):** Member 3 draws the schema diagram (tables, PKs, FK arrows). Everyone adds the constraints, procedures and triggers they wrote.
 - **Demo:** each member demos their own features. Everyone writes their own role description for the final delivery.

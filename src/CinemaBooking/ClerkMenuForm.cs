@@ -17,7 +17,8 @@ namespace CinemaBooking
 
         private void counterSaleButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Counter sale is not built yet.");
+            CounterSaleForm form = new CounterSaleForm();
+            form.Show();
         }
 
         private void findBookingButton_Click(object sender, EventArgs e)

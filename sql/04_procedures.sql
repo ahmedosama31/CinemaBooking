@@ -85,6 +85,106 @@ BEGIN
 END
 GO
 
+-- ===== Hold seats =====
+-- Holds seats of one screening for 10 minutes and makes a PENDING booking. All seats or none.
+-- Used online (customer books for themself) and at the counter (clerk sells to a registered customer or a walk-in).
+--   Online:             @CustomerAccountID set, @SoldByAccountID NULL
+--   Counter, registered: @CustomerAccountID and @SoldByAccountID set
+--   Counter, walk-in:    @WalkInName, @WalkInPhone and @SoldByAccountID set
+-- @SeatIDs is a comma separated list of SeatIDs, e.g. '12,13,14'.
+-- The promo code is only checked for being active and in its dates here; the usage limit is checked when paying.
+-- Returns the new BookingID.
+-- Example: EXEC sp_HoldSeats @ScreeningID = 10, @SeatIDs = '5,6', @CustomerAccountID = 7, @SoldByAccountID = NULL,
+--                            @WalkInName = NULL, @WalkInPhone = NULL, @PromoCode = NULL;
+CREATE PROCEDURE sp_HoldSeats
+    @ScreeningID       INT,
+    @SeatIDs           NVARCHAR(1000),
+    @CustomerAccountID INT,
+    @SoldByAccountID   INT,
+    @WalkInName        NVARCHAR(100),
+    @WalkInPhone       NVARCHAR(20),
+    @PromoCode         NVARCHAR(30)
+AS
+BEGIN
+    DECLARE @Status NVARCHAR(10), @StartsAt DATETIME;
+    DECLARE @PromotionID INT;
+    DECLARE @SeatCount INT, @HeldCount INT;
+    DECLARE @NewBookingID INT;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @Status = Status, @StartsAt = StartsAt
+        FROM Screening
+        WHERE ScreeningID = @ScreeningID;
+
+        IF @Status IS NULL
+            THROW 50070, 'Screening not found.', 1;
+        IF @Status <> 'SCHEDULED' OR @StartsAt <= GETDATE()
+            THROW 50071, 'This screening is cancelled or has already started.', 1;
+
+        SELECT @SeatCount = COUNT(*) FROM STRING_SPLIT(@SeatIDs, ',');
+        IF @SeatCount = 0
+            THROW 50072, 'Please choose at least one seat.', 1;
+
+        -- Promo code (optional)
+        IF @PromoCode IS NOT NULL AND @PromoCode <> ''
+        BEGIN
+            SELECT @PromotionID = PromotionID
+            FROM Promotion
+            WHERE Code = @PromoCode AND IsActive = 1
+              AND GETDATE() BETWEEN ValidFrom AND ValidTo;
+
+            IF @PromotionID IS NULL
+                THROW 50073, 'This promo code is not valid.', 1;
+        END
+
+        -- Free the seats of this screening whose 10 minutes are over (their booking becomes EXPIRED).
+        -- A seat that was marked damaged meanwhile goes to BLOCKED.
+        UPDATE Booking
+        SET Status = 'EXPIRED'
+        WHERE Status = 'PENDING'
+          AND BookingID IN (SELECT BookingID FROM SeatAllocation
+                            WHERE ScreeningID = @ScreeningID AND Status = 'HELD' AND HoldExpiresAt < GETDATE());
+
+        UPDATE sa
+        SET sa.Status = CASE WHEN se.IsUsable = 1 THEN 'AVAILABLE' ELSE 'BLOCKED' END,
+            sa.BookingID = NULL, sa.HoldExpiresAt = NULL
+        FROM SeatAllocation sa
+        JOIN Seat se ON sa.SeatID = se.SeatID
+        WHERE sa.ScreeningID = @ScreeningID AND sa.Status = 'HELD' AND sa.HoldExpiresAt < GETDATE();
+
+        -- The booking. The table's CHECK makes sure it is either a customer or a walk-in sold by a clerk.
+        INSERT INTO Booking (ScreeningID, CustomerAccountID, SoldByAccountID, PromotionID, WalkInName, WalkInPhone)
+        VALUES (@ScreeningID, @CustomerAccountID, @SoldByAccountID, @PromotionID, @WalkInName, @WalkInPhone);
+
+        SET @NewBookingID = SCOPE_IDENTITY();
+
+        -- Hold the chosen seats, only the ones that are still AVAILABLE
+        UPDATE SeatAllocation
+        SET Status = 'HELD', BookingID = @NewBookingID, HoldExpiresAt = DATEADD(MINUTE, 10, GETDATE())
+        WHERE ScreeningID = @ScreeningID
+          AND Status = 'AVAILABLE'
+          AND SeatID IN (SELECT CAST(value AS INT) FROM STRING_SPLIT(@SeatIDs, ','));
+
+        SET @HeldCount = @@ROWCOUNT;
+
+        -- All or none: if someone else took a seat first, undo everything
+        IF @HeldCount <> @SeatCount
+            THROW 50074, 'Some of the chosen seats were just taken. Please choose again.', 1;
+
+        COMMIT TRANSACTION;
+
+        SELECT @NewBookingID AS BookingID;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
 -- ===== Create screening =====
 -- Schedules a screening for a published movie in an auditorium that has usable seats.
 -- Rejects overlapping SCHEDULED screenings in the same auditorium (back-to-back is allowed).
