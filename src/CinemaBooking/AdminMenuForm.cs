@@ -17,32 +17,38 @@ namespace CinemaBooking
 
         private void moviesButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Movies is not built yet.");
+            MoviesForm form = new MoviesForm();
+            form.Show();
         }
 
         private void hallsAndSeatsButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Halls and seats is not built yet.");
+            HallsSeatsForm form = new HallsSeatsForm();
+            form.Show();
         }
 
         private void screeningsButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Screenings is not built yet.");
+            ScreeningsForm form = new ScreeningsForm();
+            form.Show();
         }
 
         private void cancelScreeningButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Cancel screening is not built yet.");
+            CancelScreeningForm form = new CancelScreeningForm();
+            form.Show();
         }
 
         private void pricingRulesButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Pricing rules is not built yet.");
+            PricingRulesForm form = new PricingRulesForm();
+            form.Show();
         }
 
         private void promotionsButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Promotions is not built yet.");
+            PromotionsForm form = new PromotionsForm();
+            form.Show();
         }
 
         private void staffAccountsButton_Click(object sender, EventArgs e)
