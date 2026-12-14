@@ -182,8 +182,16 @@ namespace CinemaBooking
 
         private void paymentBtn_Click(object sender, EventArgs e)
         {
-            // When the payment form is built, open it here for heldBookingId instead of this message.
-            MessageBox.Show("Payment is not built yet. Booking number " + heldBookingId + " is waiting for payment.");
+            PaymentForm form = new PaymentForm(heldBookingId);
+            form.ShowDialog();
+
+            // Paid: the booking is done, and its seats are now sold
+            if (form.PaymentSucceeded)
+            {
+                heldBookingId = 0;
+                paymentBtn.Enabled = false;
+                LoadSeatMap();
+            }
         }
 
         private void CounterSaleForm_FormClosed(object sender, FormClosedEventArgs e)

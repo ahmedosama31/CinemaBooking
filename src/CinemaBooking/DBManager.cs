@@ -18,7 +18,7 @@ namespace CinemaBooking
     public class DBManager
     {
         // Change Data Source to your server name from SSMS (for example . or .\SQLEXPRESS).
-        static string DB_Connection_String = @"Data Source=.\SQLEXPRESS;Initial Catalog=CinemaDB;Integrated Security=True";
+        static string DB_Connection_String = @"Data Source=DESKTOP-N0IMGVV;Initial Catalog=CinemaDB;Integrated Security=True";
 
         SqlConnection myConnection;
 

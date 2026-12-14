@@ -761,3 +761,427 @@ BEGIN
     END CATCH
 END
 GO
+
+-- ===== Accounts (Member 2) =====
+-- Deactivates a staff account (clerk or admin) and writes the audit row in the same transaction.
+-- A deactivated account can no longer log in, but all its history stays.
+-- Example: EXEC sp_DeactivateAccount @TargetAccountID = 3, @ActorAccountID = 1;
+CREATE PROCEDURE sp_DeactivateAccount
+    @TargetAccountID INT,
+    @ActorAccountID  INT
+AS
+BEGIN
+    DECLARE @ActorRole NVARCHAR(10);
+    DECLARE @TargetRole NVARCHAR(10), @TargetActive BIT;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @ActorRole = Role FROM Account WHERE AccountID = @ActorAccountID AND IsActive = 1;
+        IF @ActorRole IS NULL OR @ActorRole <> 'ADMIN'
+            THROW 50100, 'Only an active administrator can deactivate accounts.', 1;
+
+        SELECT @TargetRole = Role, @TargetActive = IsActive
+        FROM Account WITH (UPDLOCK, HOLDLOCK)
+        WHERE AccountID = @TargetAccountID;
+
+        IF @TargetRole IS NULL
+            THROW 50101, 'Account not found.', 1;
+        IF @TargetRole = 'CUSTOMER'
+            THROW 50102, 'Only staff accounts (clerks and administrators) can be deactivated here.', 1;
+        IF @TargetAccountID = @ActorAccountID
+            THROW 50103, 'You cannot deactivate your own account.', 1;
+        IF @TargetActive = 0
+            THROW 50104, 'This account is already deactivated.', 1;
+
+        -- The actor is an active admin and is not the target, so at least one active admin always remains.
+        UPDATE Account SET IsActive = 0 WHERE AccountID = @TargetAccountID;
+
+        INSERT INTO AuditLog (ActorAccountID, ActionType, TargetType, TargetReference, OldValue, NewValue)
+        VALUES (@ActorAccountID, 'ACCOUNT_DEACTIVATED', 'ACCOUNT', @TargetAccountID, 'IsActive=1', 'IsActive=0');
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- ===== Release expired holds (Member 2) =====
+-- A checkout holds its seats for 10 minutes. When a hold runs out without payment:
+-- the booking becomes EXPIRED and its seats become AVAILABLE again (BLOCKED if the seat was marked damaged).
+-- Call it before any seat operation (hold seats, pay) so expired holds are never in the way.
+-- It returns no rows, so callers can run it with ExecuteNonQuery.
+-- Example: EXEC sp_ReleaseExpiredHolds;
+CREATE PROCEDURE sp_ReleaseExpiredHolds
+AS
+BEGIN
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        -- Bookings still waiting for payment whose hold has run out
+        UPDATE Booking
+        SET Status = 'EXPIRED'
+        WHERE Status = 'PENDING'
+          AND BookingID IN (SELECT BookingID FROM SeatAllocation
+                            WHERE Status = 'HELD' AND HoldExpiresAt <= GETDATE());
+
+        -- Free every seat still held by an expired booking
+        UPDATE sa
+        SET sa.Status = CASE WHEN se.IsUsable = 0 THEN 'BLOCKED' ELSE 'AVAILABLE' END,
+            sa.BookingID = NULL,
+            sa.HoldExpiresAt = NULL
+        FROM SeatAllocation sa
+        JOIN Seat se    ON sa.SeatID = se.SeatID
+        JOIN Booking b  ON sa.BookingID = b.BookingID
+        WHERE sa.Status = 'HELD'
+          AND b.Status = 'EXPIRED';
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- ===== Pay (Member 2) =====
+-- Pays a PENDING booking whose seats are still held (simulated payment).
+--   @ActorAccountID: the customer paying online, or the clerk taking the payment at the counter.
+--   @Method:         CARD or CASH (cash only at the counter, by a clerk).
+--   @CardApproved:   the simulated card result (1 = approved, 0 = declined). Ignored for cash.
+--   @AcceptedTotal:  the total the user saw and agreed to pay.
+--                    NULL = only get the price (a quote): the current total is saved on the booking
+--                    and returned with Status QUOTED, nothing is charged. The payment form does this first.
+--
+-- The booking is priced again from the current prices (an unpaid booking is always re-quoted):
+--   seat price = max(0, base price + seat surcharge + every matching pricing rule)
+--   total      = sum(seat prices) - promo discount
+-- If the total is not the one the user accepted (prices changed, or the promo code is no longer
+-- available), nothing is charged: the new total is saved on the booking and the user is asked to accept it.
+--
+-- Declined card: only a FAILED payment row is saved. The seats stay held (the hold is not extended).
+-- Approved:      in one transaction a ticket per seat (with its price breakdown saved on it),
+--                the applied pricing rules, seats CONFIRMED, booking CONFIRMED, and a SUCCEEDED payment.
+-- Only a PENDING booking can be paid, so a booking can never have two successful payments.
+-- Returns one row: PaymentID, Status (QUOTED, SUCCEEDED or FAILED), Amount, Note (why the promo code was removed, if it was).
+-- Example: EXEC sp_PayBooking @BookingID = 26, @ActorAccountID = 11, @Method = 'CARD', @CardApproved = 1, @AcceptedTotal = NULL;  -- quote
+--          EXEC sp_PayBooking @BookingID = 26, @ActorAccountID = 11, @Method = 'CARD', @CardApproved = 1, @AcceptedTotal = 120;   -- pay
+CREATE PROCEDURE sp_PayBooking
+    @BookingID      INT,
+    @ActorAccountID INT,
+    @Method         NVARCHAR(4),
+    @CardApproved   BIT,
+    @AcceptedTotal  DECIMAL(10,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @ActorRole NVARCHAR(10);
+    DECLARE @Status NVARCHAR(10), @CustomerID INT, @PromotionID INT, @ScreeningID INT;
+    DECLARE @StartsAt DATETIME, @Format NVARCHAR(4), @BasePrice DECIMAL(10,2), @ScreeningStatus NVARCHAR(10);
+    DECLARE @DayType NVARCHAR(7), @RulesTotal DECIMAL(10,2);
+    DECLARE @Subtotal DECIMAL(10,2), @Discount DECIMAL(10,2), @Total DECIMAL(10,2), @Remainder DECIMAL(10,2);
+    DECLARE @PromoCode NVARCHAR(30), @Percent DECIMAL(5,2), @PromoActive BIT;
+    DECLARE @PromoFrom DATETIME, @PromoTo DATETIME, @Limit INT, @Used INT;
+    DECLARE @PromoProblem NVARCHAR(200), @Message NVARCHAR(400);
+    DECLARE @RecordedBy INT, @PaymentID INT;
+
+    -- The pricing rules that match this screening, and the price of every seat of the booking
+    DECLARE @Rules TABLE (RuleID INT PRIMARY KEY, AdjustmentAmount DECIMAL(10,2));
+    DECLARE @Seats TABLE (AllocationID INT PRIMARY KEY, Surcharge DECIMAL(10,2),
+                          SeatPrice DECIMAL(10,2), ChargedPrice DECIMAL(10,2));
+
+    -- Free holds that ran out first. This runs in its own transaction, so it is kept even if the payment is refused.
+    EXEC sp_ReleaseExpiredHolds;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        -- Who is paying
+        SELECT @ActorRole = Role FROM Account WHERE AccountID = @ActorAccountID AND IsActive = 1;
+        IF @ActorRole IS NULL
+            THROW 50110, 'Account not found or not active.', 1;
+        IF @ActorRole NOT IN ('CUSTOMER', 'CLERK')
+            THROW 50111, 'Payments are made by the customer online or by a clerk at the counter.', 1;
+        IF @Method IS NULL OR @Method NOT IN ('CARD', 'CASH')
+            THROW 50112, 'Payment method must be CARD or CASH.', 1;
+        IF @Method = 'CASH' AND @ActorRole <> 'CLERK'
+            THROW 50113, 'Cash is only accepted at the counter.', 1;
+
+        -- Lock the booking so two payments for the same booking cannot run at the same time
+        SELECT @Status = Status, @CustomerID = CustomerAccountID,
+               @PromotionID = PromotionID, @ScreeningID = ScreeningID
+        FROM Booking WITH (UPDLOCK, HOLDLOCK)
+        WHERE BookingID = @BookingID;
+
+        IF @Status IS NULL
+            THROW 50114, 'Booking not found.', 1;
+        IF @ActorRole = 'CUSTOMER' AND (@CustomerID IS NULL OR @CustomerID <> @ActorAccountID)
+            THROW 50115, 'You can only pay for your own bookings.', 1;
+        IF @Status = 'CONFIRMED'
+            THROW 50116, 'This booking is already paid.', 1;
+        IF @Status = 'EXPIRED'
+            THROW 50117, 'The 10-minute seat hold has run out. Please choose the seats again.', 1;
+        IF @Status <> 'PENDING'
+            THROW 50118, 'This booking is cancelled.', 1;
+
+        SELECT @StartsAt = StartsAt, @Format = Format, @BasePrice = BasePrice, @ScreeningStatus = Status
+        FROM Screening
+        WHERE ScreeningID = @ScreeningID;
+
+        IF @ScreeningStatus <> 'SCHEDULED'
+            THROW 50119, 'This screening was cancelled.', 1;
+        IF @StartsAt <= GETDATE()
+            THROW 50120, 'The screening has already started.', 1;
+
+        -- Every seat of the booking must still be held, and no hold may have run out
+        IF NOT EXISTS (SELECT * FROM SeatAllocation WHERE BookingID = @BookingID)
+            THROW 50121, 'This booking has no seats.', 1;
+        IF EXISTS (SELECT * FROM SeatAllocation
+                   WHERE BookingID = @BookingID AND (Status <> 'HELD' OR HoldExpiresAt <= GETDATE()))
+            THROW 50117, 'The 10-minute seat hold has run out. Please choose the seats again.', 1;
+
+        -- ----- Price the booking again from the current prices -----
+
+        -- Day type of the screening start: 1 Jan 1900 was a Monday, so 4 = Friday and 5 = Saturday
+        IF DATEDIFF(DAY, '19000101', @StartsAt) % 7 IN (4, 5)
+            SET @DayType = 'WEEKEND';
+        ELSE
+            SET @DayType = 'WEEKDAY';
+
+        -- A rule matches when it is active, valid on the screening date, and every condition it sets matches.
+        -- Date and time windows include their start and exclude their end.
+        INSERT INTO @Rules (RuleID, AdjustmentAmount)
+        SELECT RuleID, AdjustmentAmount
+        FROM PricingRule
+        WHERE IsActive = 1
+          AND CAST(@StartsAt AS DATE) >= ValidFrom
+          AND CAST(@StartsAt AS DATE) <  ValidTo
+          AND (TimeFrom IS NULL OR (CAST(@StartsAt AS TIME) >= TimeFrom AND CAST(@StartsAt AS TIME) < TimeTo))
+          AND (DayType IS NULL OR DayType = @DayType)
+          AND (Format IS NULL OR Format = @Format);
+
+        SELECT @RulesTotal = ISNULL(SUM(AdjustmentAmount), 0) FROM @Rules;
+
+        -- Seat price = max(0, base price + seat surcharge + matching rules)
+        INSERT INTO @Seats (AllocationID, Surcharge, SeatPrice)
+        SELECT sa.AllocationID, c.Surcharge,
+               CASE WHEN @BasePrice + c.Surcharge + @RulesTotal < 0 THEN 0
+                    ELSE @BasePrice + c.Surcharge + @RulesTotal END
+        FROM SeatAllocation sa
+        JOIN Seat se        ON sa.SeatID = se.SeatID
+        JOIN SeatCategory c ON se.CategoryID = c.CategoryID
+        WHERE sa.BookingID = @BookingID;
+
+        SELECT @Subtotal = SUM(SeatPrice) FROM @Seats;
+
+        -- Promo code: lock it, then check that it is active, valid now, and under its usage limit.
+        -- A use = a booking with a successful payment (refunds do not give the use back).
+        SET @Discount = 0;
+        IF @PromotionID IS NOT NULL
+        BEGIN
+            SELECT @PromoCode = Code, @Percent = DiscountPercent, @PromoActive = IsActive,
+                   @PromoFrom = ValidFrom, @PromoTo = ValidTo, @Limit = UsageLimit
+            FROM Promotion WITH (UPDLOCK, HOLDLOCK)
+            WHERE PromotionID = @PromotionID;
+
+            SELECT @Used = COUNT(*)
+            FROM Booking b
+            JOIN Payment p ON p.BookingID = b.BookingID
+            WHERE b.PromotionID = @PromotionID AND p.Status = 'SUCCEEDED';
+
+            IF @PromoActive = 0 OR GETDATE() < @PromoFrom OR GETDATE() > @PromoTo OR @Used >= @Limit
+                SET @PromoProblem = 'The promo code ' + @PromoCode + ' is no longer available, so it was removed.';
+            ELSE
+                SET @Discount = ROUND(@Subtotal * @Percent / 100, 2);
+        END
+
+        SET @Total = @Subtotal - @Discount;
+
+        -- Quote only: save the current price on the booking and return it. Nothing is charged.
+        IF @AcceptedTotal IS NULL
+        BEGIN
+            UPDATE Booking
+            SET PromotionID = CASE WHEN @PromoProblem IS NULL THEN PromotionID ELSE NULL END,
+                DiscountAmount = @Discount,
+                TotalAmount = @Total
+            WHERE BookingID = @BookingID;
+
+            COMMIT TRANSACTION;
+
+            SELECT NULL AS PaymentID, 'QUOTED' AS Status, @Total AS Amount, @PromoProblem AS Note;
+            RETURN;
+        END
+
+        -- The total changed since the user saw it: save the new quote and ask the user to accept it.
+        -- COMMIT first, so the new quote is kept, then stop with a message.
+        IF @PromoProblem IS NOT NULL OR @Total <> @AcceptedTotal
+        BEGIN
+            UPDATE Booking
+            SET PromotionID = CASE WHEN @PromoProblem IS NULL THEN PromotionID ELSE NULL END,
+                DiscountAmount = @Discount,
+                TotalAmount = @Total
+            WHERE BookingID = @BookingID;
+
+            COMMIT TRANSACTION;
+
+            SET @Message = ISNULL(@PromoProblem + ' ', 'The price has changed. ')
+                         + 'The new total is ' + CAST(@Total AS NVARCHAR(20))
+                         + ' EGP. Nothing was charged. Press Pay again to accept the new total.';
+            THROW 50122, @Message, 1;
+        END
+
+        -- A counter payment records the clerk who took it; an online payment has none
+        IF @ActorRole = 'CLERK'
+            SET @RecordedBy = @ActorAccountID;
+
+        -- ----- Declined card: save the failed attempt only -----
+        IF @Method = 'CARD' AND @CardApproved = 0
+        BEGIN
+            INSERT INTO Payment (BookingID, RecordedByAccountID, Amount, Method, Status)
+            VALUES (@BookingID, @RecordedBy, @Total, 'CARD', 'FAILED');
+            SET @PaymentID = SCOPE_IDENTITY();
+
+            COMMIT TRANSACTION;
+
+            SELECT @PaymentID AS PaymentID, 'FAILED' AS Status, @Total AS Amount, NULL AS Note;
+            RETURN;
+        END
+
+        -- ----- Approved: tickets, seats, booking and payment together -----
+
+        -- Each ticket carries its share of the promo discount, in proportion to its seat price
+        UPDATE @Seats
+        SET ChargedPrice = CASE WHEN @Subtotal = 0 THEN 0 ELSE ROUND(SeatPrice * @Total / @Subtotal, 2) END;
+
+        -- Rounding: put the few piastres left over on the most expensive ticket, so the tickets add up to the total
+        SELECT @Remainder = @Total - SUM(ChargedPrice) FROM @Seats;
+        UPDATE @Seats
+        SET ChargedPrice = ChargedPrice + @Remainder
+        WHERE AllocationID = (SELECT TOP 1 AllocationID FROM @Seats ORDER BY ChargedPrice DESC, AllocationID);
+
+        -- One ticket per seat, with its price breakdown saved (never recomputed later)
+        INSERT INTO Ticket (BookingID, AllocationID, BasePriceAtSale, SurchargeAtSale, ChargedPrice)
+        SELECT @BookingID, AllocationID, @BasePrice, Surcharge, ChargedPrice
+        FROM @Seats;
+
+        -- The rules applied to every ticket, with their amount at the time of sale
+        INSERT INTO TicketPricingRule (TicketID, RuleID, AppliedAmount)
+        SELECT t.TicketID, r.RuleID, r.AdjustmentAmount
+        FROM Ticket t
+        CROSS JOIN @Rules r
+        WHERE t.BookingID = @BookingID;
+
+        UPDATE SeatAllocation
+        SET Status = 'CONFIRMED', HoldExpiresAt = NULL
+        WHERE BookingID = @BookingID;
+
+        UPDATE Booking
+        SET Status = 'CONFIRMED', DiscountAmount = @Discount, TotalAmount = @Total
+        WHERE BookingID = @BookingID;
+
+        INSERT INTO Payment (BookingID, RecordedByAccountID, Amount, Method, Status)
+        VALUES (@BookingID, @RecordedBy, @Total, @Method, 'SUCCEEDED');
+        SET @PaymentID = SCOPE_IDENTITY();
+
+        -- Money check: Booking.TotalAmount = sum of its tickets = the successful payment
+        IF (SELECT SUM(ChargedPrice) FROM Ticket WHERE BookingID = @BookingID) <> @Total
+            THROW 50123, 'The ticket prices do not add up to the booking total, so nothing was charged.', 1;
+
+        COMMIT TRANSACTION;
+
+        SELECT @PaymentID AS PaymentID, 'SUCCEEDED' AS Status, @Total AS Amount, NULL AS Note;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+-- ===== Ticket validation (Member 2) =====
+-- A clerk admits a ticket at the door and marks it USED (once).
+-- Admission opens 30 minutes before the start and closes when the screening ends.
+-- The ticket must be VALID, its booking CONFIRMED (paid) and its screening SCHEDULED.
+-- Returns the admitted ticket's details (movie, hall, seat) to show to the clerk.
+-- Example: EXEC sp_ValidateTicket @TicketID = 25, @ClerkAccountID = 3;
+CREATE PROCEDURE sp_ValidateTicket
+    @TicketID       INT,
+    @ClerkAccountID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @ActorRole NVARCHAR(10);
+    DECLARE @TicketStatus NVARCHAR(5), @UsedAt DATETIME;
+    DECLARE @BookingStatus NVARCHAR(10), @ScreeningStatus NVARCHAR(10);
+    DECLARE @StartsAt DATETIME, @EndsAt DATETIME;
+    DECLARE @Message NVARCHAR(200);
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @ActorRole = Role FROM Account WHERE AccountID = @ClerkAccountID AND IsActive = 1;
+        IF @ActorRole IS NULL OR @ActorRole <> 'CLERK'
+            THROW 50130, 'Only an active clerk can validate tickets.', 1;
+
+        -- Lock the ticket so it cannot be admitted twice at the same moment
+        SELECT @TicketStatus = t.Status, @UsedAt = t.UsedAt,
+               @BookingStatus = b.Status, @ScreeningStatus = s.Status,
+               @StartsAt = s.StartsAt, @EndsAt = s.EndsAt
+        FROM Ticket t WITH (UPDLOCK, HOLDLOCK)
+        JOIN Booking b   ON t.BookingID = b.BookingID
+        JOIN Screening s ON b.ScreeningID = s.ScreeningID
+        WHERE t.TicketID = @TicketID;
+
+        IF @TicketStatus IS NULL
+            THROW 50131, 'Ticket not found. Please check the ticket number.', 1;
+
+        IF @TicketStatus = 'USED'
+        BEGIN
+            SET @Message = 'This ticket was already used at ' + CONVERT(NVARCHAR(16), @UsedAt, 120) + '.';
+            THROW 50132, @Message, 1;
+        END
+
+        IF @TicketStatus = 'VOID'
+            THROW 50133, 'This ticket is void because its booking or screening was cancelled.', 1;
+        IF @BookingStatus <> 'CONFIRMED'
+            THROW 50134, 'The booking of this ticket is not paid.', 1;
+        IF @ScreeningStatus <> 'SCHEDULED'
+            THROW 50135, 'This screening was cancelled.', 1;
+
+        IF GETDATE() < DATEADD(MINUTE, -30, @StartsAt)
+        BEGIN
+            SET @Message = 'Admission for this screening opens at '
+                         + CONVERT(NVARCHAR(16), DATEADD(MINUTE, -30, @StartsAt), 120)
+                         + ' (30 minutes before the start).';
+            THROW 50136, @Message, 1;
+        END
+
+        IF GETDATE() > @EndsAt
+            THROW 50137, 'This screening has already ended.', 1;
+
+        UPDATE Ticket
+        SET Status = 'USED', UsedAt = GETDATE(), ValidatedByAccountID = @ClerkAccountID
+        WHERE TicketID = @TicketID;
+
+        COMMIT TRANSACTION;
+
+        SELECT TicketID, CustomerName, Title, HallName, StartsAt, RowLabel, SeatNumber, CategoryName, UsedAt
+        FROM vw_TicketDetails
+        WHERE TicketID = @TicketID;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
