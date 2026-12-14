@@ -114,9 +114,10 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- Check the screening inside the transaction
+        -- Lock the screening: a second hold on it waits here until this one finishes,
+        -- so two customers can't take the same seats
         SELECT @Status = Status, @StartsAt = StartsAt
-        FROM Screening
+        FROM Screening WITH (UPDLOCK, HOLDLOCK)
         WHERE ScreeningID = @ScreeningID;
 
         IF @Status IS NULL
@@ -223,8 +224,10 @@ BEGIN
         IF @IsPublished = 0
             THROW 50014, 'Only published movies can be scheduled.', 1;
 
+        -- Lock the hall: a second scheduling in it waits here until this one finishes,
+        -- so two overlapping screenings can't both pass the overlap check
         SELECT @HallExists = AuditoriumID
-        FROM Auditorium
+        FROM Auditorium WITH (UPDLOCK, HOLDLOCK)
         WHERE AuditoriumID = @AuditoriumID;
 
         IF @HallExists IS NULL
