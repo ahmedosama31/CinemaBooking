@@ -53,7 +53,8 @@ namespace CinemaBooking
 
         private void staffAccountsButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Staff accounts is not built yet.");
+            StaffAccountsForm form = new StaffAccountsForm();
+            form.Show();
         }
 
         private void reportsButton_Click(object sender, EventArgs e)
@@ -70,7 +71,8 @@ namespace CinemaBooking
 
         private void changePasswordButton_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Change password is not built yet.");
+            ChangePasswordForm form = new ChangePasswordForm();
+            form.ShowDialog();
         }
 
         private void signOutButton_Click(object sender, EventArgs e)

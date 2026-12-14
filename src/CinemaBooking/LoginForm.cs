@@ -1,10 +1,11 @@
 using System;
+using System.Data;
 using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // First form of the app. The login logic (check the SHA-256 hash, fill CurrentUser)
-    // is part of the accounts work. OpenMenu() then shows the menu for the role.
+    // First form of the app. Checks the username and password (as a SHA-256 hash), fills CurrentUser,
+    // and OpenMenu() then shows the menu for the role. New customers can open the sign up form from here.
     public partial class LoginForm : Form
     {
         Controller controllerObj;
@@ -23,8 +24,34 @@ namespace CinemaBooking
                 return;
             }
 
-            // TODO (accounts): check the username and password and set CurrentUser,
-            // then call OpenMenu().
+            DataTable dt = controllerObj.Login(usernameTextBox.Text.Trim(), passwordTextBox.Text);
+            if (dt == null)
+            {
+                // The same message for every failure, so nobody can find out which usernames exist
+                MessageBox.Show("Wrong username or password, or the account is deactivated.");
+                passwordTextBox.Text = "";
+                return;
+            }
+
+            DataRow row = dt.Rows[0];
+            CurrentUser.AccountID = Convert.ToInt32(row["AccountID"]);
+            CurrentUser.Username = row["Username"].ToString();
+            CurrentUser.FullName = row["FullName"].ToString();
+            CurrentUser.Role = row["Role"].ToString();
+
+            OpenMenu();
+        }
+
+        // A new customer creates an account, then signs in with it here
+        private void signUpButton_Click(object sender, EventArgs e)
+        {
+            SignUpForm form = new SignUpForm();
+            form.ShowDialog();
+        }
+
+        private void LoginForm_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            controllerObj.TerminateConnection();
         }
 
         // Opens the main menu for the signed-in user's role.
