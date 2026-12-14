@@ -114,9 +114,9 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- Lock the screening, so two holds on it run one after the other
+        -- Check the screening inside the transaction
         SELECT @Status = Status, @StartsAt = StartsAt
-        FROM Screening WITH (UPDLOCK, HOLDLOCK)
+        FROM Screening
         WHERE ScreeningID = @ScreeningID;
 
         IF @Status IS NULL
@@ -223,9 +223,8 @@ BEGIN
         IF @IsPublished = 0
             THROW 50014, 'Only published movies can be scheduled.', 1;
 
-        -- Lock the auditorium row so concurrent scheduling cannot create overlapping screenings
         SELECT @HallExists = AuditoriumID
-        FROM Auditorium WITH (UPDLOCK, HOLDLOCK)
+        FROM Auditorium
         WHERE AuditoriumID = @AuditoriumID;
 
         IF @HallExists IS NULL
@@ -238,7 +237,7 @@ BEGIN
 
         IF EXISTS (
             SELECT 1
-            FROM Screening WITH (UPDLOCK, HOLDLOCK)
+            FROM Screening
             WHERE AuditoriumID = @AuditoriumID
               AND Status = 'SCHEDULED'
               AND StartsAt < @EndsAt
@@ -291,7 +290,7 @@ BEGIN
             THROW 50020, 'Only an active administrator can cancel a screening.', 1;
 
         SELECT @Status = Status, @StartsAt = StartsAt
-        FROM Screening WITH (UPDLOCK, HOLDLOCK)
+        FROM Screening
         WHERE ScreeningID = @ScreeningID;
 
         IF @Status IS NULL
@@ -357,7 +356,7 @@ BEGIN
         BEGIN TRANSACTION;
 
         SELECT @CurrentUsable = IsUsable
-        FROM Seat WITH (UPDLOCK, HOLDLOCK)
+        FROM Seat
         WHERE SeatID = @SeatID;
 
         IF @CurrentUsable IS NULL
@@ -461,7 +460,7 @@ BEGIN
             THROW 50041, 'Base price cannot be negative.', 1;
 
         SELECT @OldPrice = BasePrice, @Status = Status
-        FROM Screening WITH (UPDLOCK, HOLDLOCK)
+        FROM Screening
         WHERE ScreeningID = @ScreeningID;
 
         IF @Status IS NULL
@@ -511,7 +510,7 @@ BEGIN
             THROW 50045, 'Surcharge cannot be negative.', 1;
 
         SELECT @OldSurcharge = Surcharge
-        FROM SeatCategory WITH (UPDLOCK, HOLDLOCK)
+        FROM SeatCategory
         WHERE CategoryID = @CategoryID;
 
         IF @OldSurcharge IS NULL
@@ -620,7 +619,7 @@ BEGIN
             THROW 50053, 'Time To must be after Time From (split overnight rules into two).', 1;
 
         SELECT @OldAdj = AdjustmentAmount, @OldActive = IsActive
-        FROM PricingRule WITH (UPDLOCK, HOLDLOCK)
+        FROM PricingRule
         WHERE RuleID = @RuleID;
 
         IF @OldAdj IS NULL
@@ -726,7 +725,7 @@ BEGIN
             THROW 50063, 'Usage limit must be greater than 0.', 1;
 
         SELECT @OldDiscount = DiscountPercent, @OldLimit = UsageLimit, @OldActive = IsActive
-        FROM Promotion WITH (UPDLOCK, HOLDLOCK)
+        FROM Promotion
         WHERE PromotionID = @PromotionID;
 
         IF @OldLimit IS NULL

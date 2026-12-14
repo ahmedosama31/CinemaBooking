@@ -36,28 +36,27 @@ BEGIN
     DECLARE @ToEnd DATETIME = DATEADD(DAY, 1, CAST(@To AS DATETIME));
 
     -- every day/week that had a sale or a refund
-    SELECT d.PeriodStart AS [Period Start],
-           (SELECT COUNT(*) FROM Payment p
-            WHERE p.Status = 'SUCCEEDED' AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd
-              AND dbo.fn_PeriodStart(p.AttemptedAt, @Grouping) = d.PeriodStart) AS [Paid Bookings],
-           (SELECT COUNT(*) FROM Payment p JOIN Ticket t ON t.BookingID = p.BookingID
-            WHERE p.Status = 'SUCCEEDED' AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd
-              AND dbo.fn_PeriodStart(p.AttemptedAt, @Grouping) = d.PeriodStart) AS [Tickets Sold],
-           (SELECT ISNULL(SUM(p.Amount), 0) FROM Payment p
-            WHERE p.Status = 'SUCCEEDED' AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd
-              AND dbo.fn_PeriodStart(p.AttemptedAt, @Grouping) = d.PeriodStart) AS Sales,
-           (SELECT ISNULL(SUM(r.Amount), 0) FROM Refund r
-            WHERE r.RefundedAt >= @From AND r.RefundedAt < @ToEnd
-              AND dbo.fn_PeriodStart(r.RefundedAt, @Grouping) = d.PeriodStart) AS Refunds
-    INTO #Periods
-    FROM (SELECT dbo.fn_PeriodStart(AttemptedAt, @Grouping) AS PeriodStart FROM Payment
-          WHERE Status = 'SUCCEEDED' AND AttemptedAt >= @From AND AttemptedAt < @ToEnd
-          UNION
-          SELECT dbo.fn_PeriodStart(RefundedAt, @Grouping) FROM Refund
-          WHERE RefundedAt >= @From AND RefundedAt < @ToEnd) d;
-
     SELECT *, Sales - Refunds AS Net
-    FROM #Periods
+    FROM (
+        SELECT d.PeriodStart AS [Period Start],
+               (SELECT COUNT(*) FROM Payment p
+                WHERE p.Status = 'SUCCEEDED' AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd
+                  AND dbo.fn_PeriodStart(p.AttemptedAt, @Grouping) = d.PeriodStart) AS [Paid Bookings],
+               (SELECT COUNT(*) FROM Payment p JOIN Ticket t ON t.BookingID = p.BookingID
+                WHERE p.Status = 'SUCCEEDED' AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd
+                  AND dbo.fn_PeriodStart(p.AttemptedAt, @Grouping) = d.PeriodStart) AS [Tickets Sold],
+               (SELECT ISNULL(SUM(p.Amount), 0) FROM Payment p
+                WHERE p.Status = 'SUCCEEDED' AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd
+                  AND dbo.fn_PeriodStart(p.AttemptedAt, @Grouping) = d.PeriodStart) AS Sales,
+               (SELECT ISNULL(SUM(r.Amount), 0) FROM Refund r
+                WHERE r.RefundedAt >= @From AND r.RefundedAt < @ToEnd
+                  AND dbo.fn_PeriodStart(r.RefundedAt, @Grouping) = d.PeriodStart) AS Refunds
+        FROM (SELECT dbo.fn_PeriodStart(AttemptedAt, @Grouping) AS PeriodStart FROM Payment
+              WHERE Status = 'SUCCEEDED' AND AttemptedAt >= @From AND AttemptedAt < @ToEnd
+              UNION
+              SELECT dbo.fn_PeriodStart(RefundedAt, @Grouping) FROM Refund
+              WHERE RefundedAt >= @From AND RefundedAt < @ToEnd) d
+    ) p
     ORDER BY [Period Start];
 END
 GO
@@ -100,30 +99,29 @@ AS
 BEGIN
     DECLARE @ToEnd DATETIME = DATEADD(DAY, 1, CAST(@To AS DATETIME));
 
-    SELECT m.Title AS Movie,
-           (SELECT COUNT(*) FROM Payment p
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            WHERE s.MovieID = m.MovieID AND p.Status = 'SUCCEEDED'
-              AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Paid Bookings],
-           (SELECT COUNT(*) FROM Payment p
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            JOIN Ticket t ON t.BookingID = b.BookingID
-            WHERE s.MovieID = m.MovieID AND p.Status = 'SUCCEEDED'
-              AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Tickets Sold],
-           (SELECT ISNULL(SUM(p.Amount), 0) FROM Payment p
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            WHERE s.MovieID = m.MovieID AND p.Status = 'SUCCEEDED'
-              AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS Sales,
-           (SELECT ISNULL(SUM(r.Amount), 0) FROM Refund r
-            JOIN Payment p ON r.PaymentID = p.PaymentID
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            WHERE s.MovieID = m.MovieID
-              AND r.RefundedAt >= @From AND r.RefundedAt < @ToEnd) AS Refunds
-    INTO #Movies
-    FROM Movie m;
-
     SELECT *, Sales - Refunds AS Net
-    FROM #Movies
+    FROM (
+        SELECT m.Title AS Movie,
+               (SELECT COUNT(*) FROM Payment p
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                WHERE s.MovieID = m.MovieID AND p.Status = 'SUCCEEDED'
+                  AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Paid Bookings],
+               (SELECT COUNT(*) FROM Payment p
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                JOIN Ticket t ON t.BookingID = b.BookingID
+                WHERE s.MovieID = m.MovieID AND p.Status = 'SUCCEEDED'
+                  AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Tickets Sold],
+               (SELECT ISNULL(SUM(p.Amount), 0) FROM Payment p
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                WHERE s.MovieID = m.MovieID AND p.Status = 'SUCCEEDED'
+                  AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS Sales,
+               (SELECT ISNULL(SUM(r.Amount), 0) FROM Refund r
+                JOIN Payment p ON r.PaymentID = p.PaymentID
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                WHERE s.MovieID = m.MovieID
+                  AND r.RefundedAt >= @From AND r.RefundedAt < @ToEnd) AS Refunds
+        FROM Movie m
+    ) ms
     WHERE Sales > 0 OR Refunds > 0
     ORDER BY Sales - Refunds DESC;
 END
@@ -139,33 +137,32 @@ AS
 BEGIN
     DECLARE @ToEnd DATETIME = DATEADD(DAY, 1, CAST(@To AS DATETIME));
 
-    SELECT g.Name AS Genre,
-           (SELECT COUNT(*) FROM Payment p
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            JOIN MovieGenre mg ON mg.MovieID = s.MovieID
-            WHERE mg.GenreID = g.GenreID AND p.Status = 'SUCCEEDED'
-              AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Paid Bookings],
-           (SELECT COUNT(*) FROM Payment p
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            JOIN MovieGenre mg ON mg.MovieID = s.MovieID JOIN Ticket t ON t.BookingID = b.BookingID
-            WHERE mg.GenreID = g.GenreID AND p.Status = 'SUCCEEDED'
-              AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Tickets Sold],
-           (SELECT ISNULL(SUM(p.Amount), 0) FROM Payment p
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            JOIN MovieGenre mg ON mg.MovieID = s.MovieID
-            WHERE mg.GenreID = g.GenreID AND p.Status = 'SUCCEEDED'
-              AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS Sales,
-           (SELECT ISNULL(SUM(r.Amount), 0) FROM Refund r
-            JOIN Payment p ON r.PaymentID = p.PaymentID
-            JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
-            JOIN MovieGenre mg ON mg.MovieID = s.MovieID
-            WHERE mg.GenreID = g.GenreID
-              AND r.RefundedAt >= @From AND r.RefundedAt < @ToEnd) AS Refunds
-    INTO #Genres
-    FROM Genre g;
-
     SELECT *, Sales - Refunds AS Net
-    FROM #Genres
+    FROM (
+        SELECT g.Name AS Genre,
+               (SELECT COUNT(*) FROM Payment p
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                JOIN MovieGenre mg ON mg.MovieID = s.MovieID
+                WHERE mg.GenreID = g.GenreID AND p.Status = 'SUCCEEDED'
+                  AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Paid Bookings],
+               (SELECT COUNT(*) FROM Payment p
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                JOIN MovieGenre mg ON mg.MovieID = s.MovieID JOIN Ticket t ON t.BookingID = b.BookingID
+                WHERE mg.GenreID = g.GenreID AND p.Status = 'SUCCEEDED'
+                  AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS [Tickets Sold],
+               (SELECT ISNULL(SUM(p.Amount), 0) FROM Payment p
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                JOIN MovieGenre mg ON mg.MovieID = s.MovieID
+                WHERE mg.GenreID = g.GenreID AND p.Status = 'SUCCEEDED'
+                  AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd) AS Sales,
+               (SELECT ISNULL(SUM(r.Amount), 0) FROM Refund r
+                JOIN Payment p ON r.PaymentID = p.PaymentID
+                JOIN Booking b ON p.BookingID = b.BookingID JOIN Screening s ON b.ScreeningID = s.ScreeningID
+                JOIN MovieGenre mg ON mg.MovieID = s.MovieID
+                WHERE mg.GenreID = g.GenreID
+                  AND r.RefundedAt >= @From AND r.RefundedAt < @ToEnd) AS Refunds
+        FROM Genre g
+    ) gs
     WHERE Sales > 0 OR Refunds > 0
     ORDER BY Sales - Refunds DESC;
 END
