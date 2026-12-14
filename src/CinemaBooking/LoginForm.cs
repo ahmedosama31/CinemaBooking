@@ -18,7 +18,7 @@ namespace CinemaBooking
 
         private void loginButton_Click(object sender, EventArgs e)
         {
-            if (usernameTextBox.Text == "" || passwordTextBox.Text == "")
+            if (usernameTextBox.Text.Trim() == "" || passwordTextBox.Text == "")
             {
                 MessageBox.Show("Please enter your username and password.");
                 return;
@@ -51,7 +51,8 @@ namespace CinemaBooking
 
         private void LoginForm_FormClosed(object sender, FormClosedEventArgs e)
         {
-            controllerObj.TerminateConnection();
+            if (controllerObj != null)
+                controllerObj.TerminateConnection();
         }
 
         // Opens the main menu for the signed-in user's role.

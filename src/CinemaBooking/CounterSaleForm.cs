@@ -183,8 +183,8 @@ namespace CinemaBooking
             PaymentForm form = new PaymentForm(heldBookingId);
             form.ShowDialog();
 
-            // Paid: the booking is done, and its seats are now sold
-            if (form.PaymentSucceeded)
+            // Paid or hold ran out: clear the held booking and refresh the seat map
+            if (form.PaymentSucceeded || controllerObj.GetHoldSecondsLeft(heldBookingId) == 0)
             {
                 heldBookingId = 0;
                 paymentBtn.Enabled = false;

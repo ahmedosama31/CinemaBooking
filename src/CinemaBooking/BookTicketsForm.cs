@@ -238,6 +238,7 @@ namespace CinemaBooking
             }
 
             holdTimer.Stop();
+            controllerObj.ReleaseExpiredHolds();
             heldBookingId = 0;
             payBtn.Enabled = false;
             holdLabel.Text = "";
@@ -253,8 +254,36 @@ namespace CinemaBooking
 
         private void payBtn_Click(object sender, EventArgs e)
         {
-            // When the payment form is built, open it here for heldBookingId instead of this message.
-            MessageBox.Show("Payment is not built yet. Booking number " + heldBookingId + " is waiting for payment.");
+            // The payment form has its own timer, so stop this one while it is open
+            holdTimer.Stop();
+            PaymentForm form = new PaymentForm(heldBookingId);
+            form.ShowDialog();
+
+            if (form.PaymentSucceeded)
+            {
+                // Paid: the seats are now sold, and the customer can book again
+                heldBookingId = 0;
+                payBtn.Enabled = false;
+                holdLabel.Text = "";
+                promoTxtbox.Text = "";
+                LoadSeatMap();
+                return;
+            }
+
+            // Not paid yet: carry on counting down from the time the hold really has left
+            secondsLeft = controllerObj.GetHoldSecondsLeft(heldBookingId);
+            if (secondsLeft > 0)
+            {
+                ShowTimeLeft();
+                holdTimer.Start();
+            }
+            else
+            {
+                heldBookingId = 0;
+                payBtn.Enabled = false;
+                holdLabel.Text = "";
+                LoadSeatMap();
+            }
         }
 
         private void BookTicketsForm_FormClosed(object sender, FormClosedEventArgs e)

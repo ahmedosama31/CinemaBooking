@@ -16,8 +16,7 @@ namespace CinemaBooking
         Controller controllerObj;
         int bookingId;
         decimal quotedTotal;          // the total shown to the user, sent to the procedure as the accepted total
-        DateTime holdUntil;           // when the seat hold runs out
-        bool hasHold;
+        int secondsLeft = 0;          // time left on the seat hold, by the database clock
 
         // True after a successful payment, so the form that opened this one knows the booking is paid
         public bool PaymentSucceeded { get; private set; }
@@ -41,15 +40,23 @@ namespace CinemaBooking
             controllerObj.ReleaseExpiredHolds();
 
             // Price the booking from the current prices first, so the total shown is the one that will be charged
+            bool canPay = true;
             DataTable dt = controllerObj.GetBookingForPayment(bookingId);
             if (dt != null && dt.Rows[0]["Status"].ToString() == "PENDING")
             {
                 DataTable quote = controllerObj.QuoteBooking(bookingId, CurrentUser.AccountID);
-                if (quote != null && quote.Rows[0]["Note"] != DBNull.Value)
+                if (quote == null)
+                    canPay = false;
+                else if (quote.Rows[0]["Note"] != DBNull.Value)
                     MessageBox.Show(quote.Rows[0]["Note"].ToString());
             }
 
             LoadBooking();
+            if (!canPay)
+            {
+                holdTimer.Stop();
+                payButton.Enabled = false;
+            }
         }
 
         // Shows the booking, its seats and the time left. Called again after every payment attempt,
@@ -81,23 +88,8 @@ namespace CinemaBooking
                 "Promo code:  " + promo + "\n" +
                 "Total to pay:  " + quotedTotal + " EGP";
 
-            // The seats and when their hold runs out (all seats of a checkout share the same time)
-            DataTable seats = controllerObj.GetHeldSeats(bookingId);
-            seatsGrid.DataSource = seats;
-            hasHold = false;
-            if (seats != null)
-            {
-                foreach (DataRow seat in seats.Rows)
-                {
-                    if (seat["Held Until"] != DBNull.Value)
-                    {
-                        DateTime until = Convert.ToDateTime(seat["Held Until"]);
-                        if (!hasHold || until < holdUntil)
-                            holdUntil = until;
-                        hasHold = true;
-                    }
-                }
-            }
+            // The seats of the booking and when their hold runs out
+            seatsGrid.DataSource = controllerObj.GetHeldSeats(bookingId);
 
             if (status == "CONFIRMED")
             {
@@ -114,6 +106,8 @@ namespace CinemaBooking
             }
             else
             {
+                // Seconds left by the database clock, the same clock the procedures use
+                secondsLeft = controllerObj.GetHoldSecondsLeft(bookingId);
                 payButton.Enabled = true;
                 holdTimer.Start();
                 UpdateTimeLeft();
@@ -123,26 +117,21 @@ namespace CinemaBooking
         // Runs every second while the booking is waiting for payment
         private void holdTimer_Tick(object sender, EventArgs e)
         {
+            secondsLeft--;
             UpdateTimeLeft();
         }
 
         private void UpdateTimeLeft()
         {
-            if (!hasHold)
-            {
-                timeLeftLabel.Text = "";
-                return;
-            }
-
-            TimeSpan left = holdUntil - DateTime.Now;
-            if (left.TotalSeconds <= 0)
+            if (secondsLeft <= 0)
             {
                 holdTimer.Stop();
                 payButton.Enabled = false;
+                controllerObj.ReleaseExpiredHolds();
                 timeLeftLabel.Text = "The 10-minute seat hold has run out. Please choose the seats again.";
                 return;
             }
-            timeLeftLabel.Text = "Time left to pay:  " + left.Minutes.ToString("00") + ":" + left.Seconds.ToString("00");
+            timeLeftLabel.Text = "Time left to pay:  " + (secondsLeft / 60) + ":" + (secondsLeft % 60).ToString("00");
         }
 
         private void methodCombo_SelectedIndexChanged(object sender, EventArgs e)

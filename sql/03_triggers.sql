@@ -5,7 +5,7 @@
 USE CinemaDB;
 GO
 
--- ===== Role checks (Member 2) =====
+-- ===== Role checks =====
 -- A CHECK constraint can only look at its own row, so it cannot see the role of the linked account.
 -- These triggers look the role up in Account every time a link is saved, and cancel the change
 -- (THROW rolls back the statement) when the linked account has the wrong role.
@@ -96,7 +96,7 @@ BEGIN
 END
 GO
 
--- ===== Audit log can't be edited (Member 2) =====
+-- ===== Audit log can't be edited =====
 -- INSTEAD OF runs in place of the UPDATE or DELETE, so the row is never changed.
 CREATE TRIGGER trg_AuditLog_NoChanges
 ON AuditLog

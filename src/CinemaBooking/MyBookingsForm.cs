@@ -21,6 +21,7 @@ namespace CinemaBooking
 
         private void LoadBookings()
         {
+            controllerObj.ReleaseExpiredHolds();
             bookingsGrid.DataSource = controllerObj.GetMyBookings(CurrentUser.AccountID);
             if (bookingsGrid.DataSource == null)
             {

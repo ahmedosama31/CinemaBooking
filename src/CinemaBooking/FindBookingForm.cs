@@ -35,6 +35,7 @@ namespace CinemaBooking
 
         private void LoadResults()
         {
+            controllerObj.ReleaseExpiredHolds();
             bookingsGrid.DataSource = controllerObj.FindBookings(searchTxtbox.Text.Trim());
             if (bookingsGrid.DataSource == null)
             {

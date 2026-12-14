@@ -23,12 +23,14 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // The seats a booking is holding, and when the hold runs out.
+        // The seats a booking is holding, with each seat's current price and when the hold runs out.
         public DataTable GetHeldSeats(int bookingId)
         {
-            string query = "SELECT RowLabel AS [Row], SeatNumber AS Seat, CategoryName AS Category, " +
-                           "Status, HoldExpiresAt AS [Held Until] " +
-                           "FROM vw_SeatMap WHERE BookingID = @BookingID ORDER BY RowLabel, SeatNumber;";
+            string query = "SELECT sm.RowLabel AS [Row], sm.SeatNumber AS Seat, sm.CategoryName AS Category, " +
+                           "sp.SeatPrice AS Price, sm.Status, sm.HoldExpiresAt AS [Held Until] " +
+                           "FROM vw_SeatMap sm " +
+                           "JOIN vw_SeatPrice sp ON sp.AllocationID = sm.AllocationID " +
+                           "WHERE sm.BookingID = @BookingID ORDER BY sm.RowLabel, sm.SeatNumber;";
             var p = new Dictionary<string, object> { { "@BookingID", bookingId } };
             return dbMan.ExecuteReader(query, p);
         }
