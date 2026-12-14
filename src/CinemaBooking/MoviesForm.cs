@@ -5,7 +5,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: add, edit, publish/withdraw movies, manage genres, and assign genres to movies.
     public partial class MoviesForm : Form
     {
         Controller controllerObj;

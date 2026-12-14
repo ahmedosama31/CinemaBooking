@@ -1,20 +1,9 @@
--- 05_reports.sql
--- Report procedures, each taking @From and @To dates (statistical, detailed, managerial).
--- Run with CinemaDB selected. Each member adds their own objects under a comment with the feature name.
---
--- Money rules used by every report:
---   a sale    = a SUCCEEDED payment, counted on the day it was paid
---   a refund  = a Refund row, counted on the day it was refunded
---   net       = sales - refunds
--- @To is included (a report "from 1 Dec to 7 Dec" includes 7 Dec).
+-- Report procedures (statistical, detailed, managerial)
 
 USE CinemaDB;
 GO
 
--- ===== Reports =====
-
--- First day of the day or week a date is in (weeks start on Monday).
--- Example: SELECT dbo.fn_PeriodStart(GETDATE(), 'WEEK');
+-- Start of day or week (Monday)
 CREATE FUNCTION fn_PeriodStart (@Date DATETIME, @Grouping NVARCHAR(4))
 RETURNS DATE
 AS
@@ -25,8 +14,7 @@ BEGIN
 END
 GO
 
--- Statistical 1: sales per day or per week (paid bookings, tickets, money in, refunds, net).
--- Example: EXEC sp_Report_SalesByPeriod @From = '2026-12-01', @To = '2026-12-31', @Grouping = 'WEEK';
+-- Sales by day or week
 CREATE PROCEDURE sp_Report_SalesByPeriod
     @From     DATE,
     @To       DATE,
@@ -61,8 +49,7 @@ BEGIN
 END
 GO
 
--- Statistical 2: occupancy of each screening that starts in the period (sold seats out of usable seats).
--- Example: EXEC sp_Report_Occupancy @From = '2026-12-01', @To = '2026-12-31';
+-- Occupancy per screening
 CREATE PROCEDURE sp_Report_Occupancy
     @From DATE,
     @To   DATE
@@ -90,8 +77,7 @@ BEGIN
 END
 GO
 
--- Detailed 1: sales and refunds of each movie.
--- Example: EXEC sp_Report_SalesByMovie @From = '2026-12-01', @To = '2026-12-31';
+-- Sales and refunds by movie
 CREATE PROCEDURE sp_Report_SalesByMovie
     @From DATE,
     @To   DATE
@@ -127,9 +113,7 @@ BEGIN
 END
 GO
 
--- Detailed 2: sales and refunds of each genre.
--- A movie with two genres is counted in both, so the genre rows can add up to more than the total.
--- Example: EXEC sp_Report_SalesByGenre @From = '2026-12-01', @To = '2026-12-31';
+-- Sales and refunds by genre
 CREATE PROCEDURE sp_Report_SalesByGenre
     @From DATE,
     @To   DATE
@@ -168,8 +152,7 @@ BEGIN
 END
 GO
 
--- Detailed 3: promo code usage. A use = a booking with a successful payment (same as the promo limit).
--- Example: EXEC sp_Report_PromotionUsage @From = '2026-12-01', @To = '2026-12-31';
+-- Promotion usage
 CREATE PROCEDURE sp_Report_PromotionUsage
     @From DATE,
     @To   DATE
@@ -196,8 +179,7 @@ BEGIN
 END
 GO
 
--- Detailed 4: what each clerk did (counter sales, payments taken, money collected, tickets checked at the door).
--- Example: EXEC sp_Report_ClerkActivity @From = '2026-12-01', @To = '2026-12-31';
+-- Clerk activity
 CREATE PROCEDURE sp_Report_ClerkActivity
     @From DATE,
     @To   DATE
@@ -224,9 +206,7 @@ BEGIN
 END
 GO
 
--- Managerial: one dashboard for the manager, as a list of measures (one row each):
--- money, tickets, average occupancy, top movies and busiest time slots.
--- Example: EXEC sp_Report_Dashboard @From = '2026-12-01', @To = '2026-12-31';
+-- Manager dashboard
 CREATE PROCEDURE sp_Report_Dashboard
     @From DATE,
     @To   DATE
@@ -245,7 +225,6 @@ BEGIN
     SELECT @Tickets = COUNT(*) FROM Payment p JOIN Ticket t ON t.BookingID = p.BookingID
     WHERE p.Status = 'SUCCEEDED' AND p.AttemptedAt >= @From AND p.AttemptedAt < @ToEnd;
 
-    -- screenings in the period, and how full they were on average
     SELECT @Screenings = COUNT(*), @Occupancy = AVG(Occupancy)
     FROM (SELECT 100.0 * SUM(CASE WHEN sa.Status = 'CONFIRMED' THEN 1 ELSE 0 END)
                  / NULLIF(SUM(CASE WHEN sa.Status <> 'BLOCKED' THEN 1 ELSE 0 END), 0) AS Occupancy
@@ -253,7 +232,6 @@ BEGIN
           WHERE s.Status = 'SCHEDULED' AND s.StartsAt >= @From AND s.StartsAt < @ToEnd
           GROUP BY s.ScreeningID) x;
 
-    -- the 3 movies with the most money in, e.g. "Inception, Dune, Joker"
     SELECT @TopMovies = STRING_AGG(Title, ', ') WITHIN GROUP (ORDER BY Money DESC)
     FROM (SELECT TOP 3 m.Title, SUM(p.Amount) AS Money
           FROM Payment p
@@ -264,7 +242,6 @@ BEGIN
           GROUP BY m.Title
           ORDER BY SUM(p.Amount) DESC) x;
 
-    -- the 3 screening start hours that sold the most tickets, e.g. "18:00, 20:00, 21:00"
     SELECT @BusiestTimes = STRING_AGG(RIGHT('0' + CAST(StartHour AS NVARCHAR(2)), 2) + ':00', ', ')
                            WITHIN GROUP (ORDER BY Tickets DESC)
     FROM (SELECT TOP 3 DATEPART(HOUR, s.StartsAt) AS StartHour, COUNT(*) AS Tickets

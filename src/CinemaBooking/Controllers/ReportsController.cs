@@ -4,12 +4,8 @@ using System.Data;
 
 namespace CinemaBooking
 {
-    // The 7 reports (procedures in 05_reports.sql) and the audit trail search.
     public partial class Controller
     {
-        // ===== Reports =====
-        // Each one takes a date range; the To date is included.
-
         public DataTable ReportSalesByPeriod(DateTime from, DateTime to, bool weekly)
         {
             var p = new Dictionary<string, object>
@@ -49,16 +45,12 @@ namespace CinemaBooking
             return RunReport("sp_Report_Dashboard", from, to);
         }
 
-        // Runs a report procedure that only takes @From and @To
         DataTable RunReport(string procedure, DateTime from, DateTime to)
         {
             var p = new Dictionary<string, object> { { "@From", from.Date }, { "@To", to.Date } };
             return dbMan.ExecuteReader("EXEC " + procedure + " @From, @To;", p);
         }
 
-        // ===== Audit trail =====
-
-        // Clerks and admins, for the "done by" filter
         public DataTable GetStaffAccounts()
         {
             string query = "SELECT AccountID, FullName + ' (' + Role + ')' AS DisplayName FROM Account " +
@@ -66,9 +58,7 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query);
         }
 
-        // Audit log entries between two dates (To included), newest first.
-        // actionType "" = every action, actorId 0 = everyone, text "" = no text filter
-        // (the text is looked for in the old and new values, or is the affected record's number).
+        // actionType "" = all actions, actorId 0 = all staff, text "" = no text filter
         public DataTable SearchAuditLog(DateTime from, DateTime to, string actionType, int actorId, string text)
         {
             string query =

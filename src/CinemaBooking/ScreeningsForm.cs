@@ -4,7 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: schedule new screenings (with overlap check and seat allocation) and update base prices (audited).
     public partial class ScreeningsForm : Form
     {
         Controller controllerObj;
@@ -68,7 +67,7 @@ namespace CinemaBooking
             string movie = screeningsGrid.CurrentRow.Cells["Movie"].Value.ToString();
             string hall = screeningsGrid.CurrentRow.Cells["Hall"].Value.ToString();
             string starts = screeningsGrid.CurrentRow.Cells["Starts At"].Value.ToString();
-            selectedInfoLabel.Text = movie + " — " + hall + " (" + starts + ")";
+            selectedInfoLabel.Text = movie + " - " + hall + " (" + starts + ")";
             editBasePriceNum.Value = Convert.ToDecimal(screeningsGrid.CurrentRow.Cells["Base Price"].Value);
         }
 

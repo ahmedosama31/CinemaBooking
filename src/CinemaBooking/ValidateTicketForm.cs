@@ -4,8 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Clerk at the door: type the ticket number, check it, and admit it (marks it USED once).
-    // Admission opens 30 minutes before the start and closes when the screening ends.
     public partial class ValidateTicketForm : Form
     {
         Controller controllerObj;
@@ -20,7 +18,6 @@ namespace CinemaBooking
             controllerObj = new Controller();
         }
 
-        // Reads the ticket number from the box; returns 0 if it is not a number
         private int ReadTicketNumber()
         {
             int ticketId;
@@ -71,7 +68,6 @@ namespace CinemaBooking
             if (ticketId == 0)
                 return;
 
-            // The procedure checks every rule and shows the reason if the ticket cannot be admitted
             DataTable result = controllerObj.ValidateTicket(ticketId, CurrentUser.AccountID);
             if (result == null)
             {
@@ -84,7 +80,6 @@ namespace CinemaBooking
                             row["Title"] + " in " + row["HallName"]);
             ShowTicket(ticketId);
 
-            // Ready for the next customer
             ticketTextBox.Text = "";
             ticketTextBox.Focus();
         }

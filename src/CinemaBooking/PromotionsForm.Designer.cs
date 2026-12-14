@@ -192,7 +192,7 @@ namespace CinemaBooking
             this.usedValueLbl.Name = "usedValueLbl";
             this.usedValueLbl.Size = new System.Drawing.Size(120, 13);
             this.usedValueLbl.TabIndex = 15;
-            this.usedValueLbl.Text = "Confirmed uses: —";
+            this.usedValueLbl.Text = "Paid uses: -";
             //
             // addPromoBtn
             //

@@ -5,8 +5,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Clerk: find a screening, choose seats on the seat map, and hold them for a registered customer or a walk-in.
-    // The clerk then takes the payment for the held booking.
     public partial class CounterSaleForm : Form
     {
         Controller controllerObj;
@@ -47,7 +45,6 @@ namespace CinemaBooking
                 MessageBox.Show("No upcoming screenings found.");
         }
 
-        // Show the seats of the screening the clerk clicked on
         private void screeningsGrid_SelectionChanged(object sender, EventArgs e)
         {
             if (screeningsGrid.CurrentRow == null || screeningsGrid.CurrentRow.Cells["ScreeningID"].Value == null)
@@ -69,8 +66,6 @@ namespace CinemaBooking
             UpdateChosenLabel();
         }
 
-        // Shows the chosen seats and their price (base price + seat surcharge + pricing rules).
-        // The promo discount is taken off when the booking is paid.
         private void UpdateChosenLabel()
         {
             if (seats == null || seatMap.SelectedSeatIds.Count == 0)
@@ -174,7 +169,6 @@ namespace CinemaBooking
                 MessageBox.Show("Booking number " + bookingId + " is held for 10 minutes. Take the payment now.");
             }
 
-            // Show the seat map again: the held seats are now orange, or someone else's seats if the hold failed
             LoadSeatMap();
         }
 
@@ -183,7 +177,7 @@ namespace CinemaBooking
             PaymentForm form = new PaymentForm(heldBookingId);
             form.ShowDialog();
 
-            // Paid or hold ran out: clear the held booking and refresh the seat map
+            // Reset held booking if paid or if the hold expired
             if (form.PaymentSucceeded || controllerObj.GetHoldSecondsLeft(heldBookingId) == 0)
             {
                 heldBookingId = 0;

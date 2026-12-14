@@ -1,15 +1,8 @@
--- 06_seed.sql
--- Sample data: at least 20 rows in the major tables. Only the first admin is inserted by hand.
--- Run with CinemaDB selected. Each member adds their own objects under a comment with the feature name.
---
--- Run it on an empty database, right after the other scripts (the IDs below assume that).
--- All dates are counted from today, so the data always has past, soon and future screenings.
---
--- Demo logins (username / password):
---   admin  / admin123      first admin
---   admin2 / admin123      second admin
---   omar, nada, youssef / clerk123      clerks  (khaled is a deactivated clerk)
---   sara, mona, ali ... / customer123   customers
+-- Sample seed data (run on an empty database after scripts 01-05)
+-- Demo accounts:
+--   admin, admin2 / admin123
+--   omar, nada, youssef / clerk123 (khaled is deactivated)
+--   sara, mona, ali ... / customer123
 
 USE CinemaDB;
 GO
@@ -29,7 +22,7 @@ DECLARE @AdminPass    NVARCHAR(100) = CONVERT(NVARCHAR(100), HASHBYTES('SHA2_256
 DECLARE @ClerkPass    NVARCHAR(100) = CONVERT(NVARCHAR(100), HASHBYTES('SHA2_256', 'clerk123'), 2);
 DECLARE @CustomerPass NVARCHAR(100) = CONVERT(NVARCHAR(100), HASHBYTES('SHA2_256', 'customer123'), 2);
 
--- ===== Accounts =====
+-- Accounts
 
 -- 1: the first admin, the only account created outside the app
 INSERT INTO Account (Username, PasswordHash, FullName, Email, Phone, Role, CreatedByAccountID) VALUES
@@ -62,7 +55,7 @@ INSERT INTO Account (Username, PasswordHash, FullName, Email, Phone, Role) VALUE
 ('amr',     @CustomerPass, 'Amr Khalil',       'amr@mail.com',     '01011111121', 'CUSTOMER'),
 ('nour',    @CustomerPass, 'Nour El Din Saad', 'nour@mail.com',    '01011111122', 'CUSTOMER');
 
--- ===== Movies and genres =====
+-- Movies and genres
 
 INSERT INTO Genre (Name) VALUES
 ('Action'), ('Adventure'), ('Animation'), ('Comedy'), ('Crime'),
@@ -114,7 +107,7 @@ INSERT INTO MovieGenre (MovieID, GenreID) VALUES
 (19, 6),
 (20, 4);
 
--- ===== Halls and seats =====
+-- Halls and seats
 
 INSERT INTO Auditorium (Name) VALUES ('Hall 1'), ('Hall 2'), ('IMAX Hall');
 
@@ -146,7 +139,7 @@ INSERT INTO Seat (AuditoriumID, CategoryID, RowLabel, SeatNumber) VALUES
 -- Seat A8 in Hall 1 is damaged
 UPDATE Seat SET IsUsable = 0 WHERE AuditoriumID = 1 AND RowLabel = 'A' AND SeatNumber = 8;
 
--- ===== Screenings =====
+-- Screenings
 -- EndsAt = StartsAt + the movie's duration. No two screenings in the same hall overlap.
 
 -- 1-7: in the past two days
@@ -209,7 +202,7 @@ SELECT sc.ScreeningID, se.SeatID, CASE WHEN se.IsUsable = 1 THEN 'AVAILABLE' ELS
 FROM Screening sc
 JOIN Seat se ON se.AuditoriumID = sc.AuditoriumID;
 
--- ===== Pricing rules and promotions =====
+-- Pricing rules and promotions
 
 INSERT INTO PricingRule (Name, ValidFrom, ValidTo, TimeFrom, TimeTo, DayType, Format, AdjustmentAmount, IsActive) VALUES
 ('3D glasses',        DATEADD(DAY, -60, @Today), DATEADD(DAY, 300, @Today), NULL, NULL, NULL, '3D', 20, 1),
@@ -225,7 +218,7 @@ INSERT INTO Promotion (Code, Occasion, DiscountPercent, ValidFrom, ValidTo, Usag
 ('SUMMER25',  'Summer offer',      25, DATEADD(DAY, -120, @Today), DATEADD(DAY, -30, @Today), 100, 1),
 ('OLD5',      'Old opening offer', 5,  DATEADD(DAY, -200, @Today), DATEADD(DAY, 100, @Today), 100, 0);
 
--- ===== Bookings =====
+-- Bookings
 -- Each booking first gets its seats (SeatAllocation), then all tickets, prices and payments are made together below.
 
 -- 1-8: past screenings
@@ -341,7 +334,7 @@ WHERE ScreeningID = 12 AND SeatID IN (SELECT SeatID FROM Seat WHERE AuditoriumID
 INSERT INTO Booking (ScreeningID, CustomerAccountID, BookedAt, Status, TotalAmount) VALUES (9, 12, DATEADD(DAY, -1, @Today), 'EXPIRED', 120);
 INSERT INTO Booking (ScreeningID, CustomerAccountID, BookedAt, Status, TotalAmount) VALUES (14, 13, DATEADD(DAY, -1, @Today), 'EXPIRED', 220);
 
--- ===== Tickets, prices and payments =====
+-- Tickets, prices and payments
 
 -- A ticket for every sold seat, with the base price and seat surcharge saved on it
 INSERT INTO Ticket (BookingID, AllocationID, BasePriceAtSale, SurchargeAtSale, ChargedPrice)
@@ -395,7 +388,7 @@ INSERT INTO Payment (BookingID, AttemptedAt, Amount, Method, Status) VALUES
 (12, DATEADD(MINUTE, 1, DATEADD(DAY, -1, @Today)), 120, 'CARD', 'FAILED'),
 (28, DATEADD(MINUTE, 2, DATEADD(DAY, -1, @Today)), 220, 'CARD', 'FAILED');
 
--- ===== Admission =====
+-- Admission
 -- Tickets of past screenings that were scanned at the door (10 minutes before the start).
 -- Bookings 5 and 7 did not show up, so their tickets stay VALID.
 UPDATE Ticket SET Status = 'USED', ValidatedByAccountID = 3,
@@ -414,7 +407,7 @@ UPDATE Ticket SET Status = 'USED', ValidatedByAccountID = 5,
        UsedAt = (SELECT DATEADD(MINUTE, -10, StartsAt) FROM Screening WHERE ScreeningID = 7)
 WHERE BookingID = 8;
 
--- ===== Cancellations =====
+-- Cancellations
 
 -- Booking 24 cancelled by the customer (Hana), booking 25 by clerk Nada: refund, void tickets, free seats, audit
 EXEC sp_CancelBooking @BookingID = 24, @ActorAccountID = 10;
@@ -424,7 +417,7 @@ EXEC sp_CancelBooking @BookingID = 25, @ActorAccountID = 4;
 UPDATE Screening SET Status = 'CANCELLED' WHERE ScreeningID = 24;
 UPDATE SeatAllocation SET Status = 'BLOCKED' WHERE ScreeningID = 24;
 
--- ===== Audit log =====
+-- Audit log
 -- The other admin actions from the last days (booking 25's cancellation was logged by the procedure)
 
 INSERT INTO AuditLog (ActorAccountID, ActionAt, ActionType, TargetType, TargetReference, OldValue, NewValue) VALUES

@@ -4,17 +4,15 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Customer: find a movie (by title and genre), pick a screening, choose seats on the seat map,
-    // optionally check a promo code, then hold the seats for 10 minutes and pay.
     public partial class BookTicketsForm : Form
     {
         Controller controllerObj;
         int selectedMovieId = 0;
         int selectedScreeningId = 0;
         DataTable seats;
-        string rulesText = "";        // the matching pricing rules of the chosen screening, e.g. "3D glasses +20.00"
-        decimal promoPercent = 0;     // discount of the checked promo code, 0 = none
-        int heldBookingId = 0;        // the booking on hold now, 0 = none
+        string rulesText = "";
+        decimal promoPercent = 0;
+        int heldBookingId = 0;
         int secondsLeft = 0;
 
         public BookTicketsForm()
@@ -26,7 +24,7 @@ namespace CinemaBooking
         {
             controllerObj = new Controller();
 
-            // Genre list with "All genres" (ID 0) at the top
+            // Add "All genres" option at index 0
             DataTable genres = controllerObj.GetAllGenres();
             if (genres == null)
             {
@@ -117,10 +115,6 @@ namespace CinemaBooking
             UpdateChosenLabel();
         }
 
-        // The price breakdown of the chosen seats, for example:
-        //   Chosen seats: A1 140.00, D6 190.00
-        //   Seat price = base price 120.00 + seat surcharge (Standard 0.00, Premium 50.00) + pricing rules (3D glasses +20.00)
-        // and in totalLabel:  Subtotal 330.00 EGP   Promo 10% -33.00 EGP   Total 297.00 EGP
         private void UpdateChosenLabel()
         {
             if (seats == null || seatMap.SelectedSeatIds.Count == 0)
@@ -142,7 +136,6 @@ namespace CinemaBooking
                     subtotal += Convert.ToDecimal(r["SeatPrice"]);
                     basePrice = r["BasePrice"].ToString();
 
-                    // each seat category once, e.g. "Standard 0.00"
                     string category = r["CategoryName"] + " " + r["Surcharge"];
                     if (!surchargesText.Contains(category))
                         surchargesText += (surchargesText == "" ? "" : ", ") + category;
@@ -160,7 +153,7 @@ namespace CinemaBooking
             totalLabel.Text += "   Total " + (subtotal - discount) + " EGP";
         }
 
-        // A changed code has not been checked yet, so stop showing the old discount
+        // Clear applied promo discount whenever the code text changes
         private void promoTxtbox_TextChanged(object sender, EventArgs e)
         {
             promoPercent = 0;
@@ -224,7 +217,6 @@ namespace CinemaBooking
                 MessageBox.Show("Your seats are held as booking number " + bookingId + ". Please pay within 10 minutes.");
             }
 
-            // Show the seat map again: your seats are now orange, or someone else's if the hold failed
             LoadSeatMap();
         }
 
@@ -254,14 +246,13 @@ namespace CinemaBooking
 
         private void payBtn_Click(object sender, EventArgs e)
         {
-            // The payment form has its own timer, so stop this one while it is open
+            // Pause this timer while PaymentForm runs its own countdown
             holdTimer.Stop();
             PaymentForm form = new PaymentForm(heldBookingId);
             form.ShowDialog();
 
             if (form.PaymentSucceeded)
             {
-                // Paid: the seats are now sold, and the customer can book again
                 heldBookingId = 0;
                 payBtn.Enabled = false;
                 holdLabel.Text = "";
@@ -270,7 +261,6 @@ namespace CinemaBooking
                 return;
             }
 
-            // Not paid yet: carry on counting down from the time the hold really has left
             secondsLeft = controllerObj.GetHoldSecondsLeft(heldBookingId);
             if (secondsLeft > 0)
             {

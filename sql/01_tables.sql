@@ -1,12 +1,9 @@
--- 01_tables.sql
--- Tables with primary keys, foreign keys, UNIQUE and CHECK constraints (see docs/project-guide.md, "Relational schema").
--- Run with CinemaDB selected. Each member adds their own objects under a comment with the feature name.
--- Tables are created in an order where every table comes after the tables it points to.
+-- Create tables with keys and constraints
 
 USE CinemaDB;
 GO
 
--- ===== Accounts =====
+-- Accounts
 
 CREATE TABLE Account (
     AccountID          INT IDENTITY(1,1) PRIMARY KEY,
@@ -22,7 +19,7 @@ CREATE TABLE Account (
     FOREIGN KEY (CreatedByAccountID) REFERENCES Account(AccountID)
 );
 
--- ===== Movies =====
+-- Movies
 
 CREATE TABLE Movie (
     MovieID         INT IDENTITY(1,1) PRIMARY KEY,
@@ -45,7 +42,7 @@ CREATE TABLE MovieGenre (
     FOREIGN KEY (GenreID) REFERENCES Genre(GenreID) ON DELETE CASCADE
 );
 
--- ===== Halls and seats =====
+-- Halls and seats
 
 CREATE TABLE Auditorium (
     AuditoriumID INT IDENTITY(1,1) PRIMARY KEY,
@@ -70,7 +67,7 @@ CREATE TABLE Seat (
     FOREIGN KEY (CategoryID) REFERENCES SeatCategory(CategoryID)
 );
 
--- ===== Screenings =====
+-- Screenings
 
 CREATE TABLE Screening (
     ScreeningID  INT IDENTITY(1,1) PRIMARY KEY,
@@ -86,7 +83,7 @@ CREATE TABLE Screening (
     FOREIGN KEY (AuditoriumID) REFERENCES Auditorium(AuditoriumID)
 );
 
--- ===== Promotions =====
+-- Promotions
 
 CREATE TABLE Promotion (
     PromotionID     INT IDENTITY(1,1) PRIMARY KEY,
@@ -100,7 +97,7 @@ CREATE TABLE Promotion (
     CHECK (ValidTo > ValidFrom)
 );
 
--- ===== Bookings and seats of a screening =====
+-- Bookings and seat allocations
 
 CREATE TABLE Booking (
     BookingID         INT IDENTITY(1,1) PRIMARY KEY,
@@ -154,7 +151,7 @@ CREATE TABLE SeatAllocation (
     FOREIGN KEY (BookingID) REFERENCES Booking(BookingID)
 );
 
--- ===== Tickets and pricing =====
+-- Tickets and pricing
 
 CREATE TABLE Ticket (
     TicketID             INT IDENTITY(1,1) PRIMARY KEY,
@@ -201,7 +198,7 @@ CREATE TABLE TicketPricingRule (
     FOREIGN KEY (RuleID) REFERENCES PricingRule(RuleID)
 );
 
--- ===== Payments and refunds =====
+-- Payments and refunds
 
 CREATE TABLE Payment (
     PaymentID           INT IDENTITY(1,1) PRIMARY KEY,
@@ -225,7 +222,7 @@ CREATE TABLE Refund (
     FOREIGN KEY (PaymentID) REFERENCES Payment(PaymentID)
 );
 
--- ===== Audit log =====
+-- Audit log
 
 CREATE TABLE AuditLog (
     AuditID         INT IDENTITY(1,1) PRIMARY KEY,

@@ -6,19 +6,12 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Reusable seat map: one button per seat, colored by its status. Click a free seat to choose it, click again to undo.
-    // Used by the counter sale and the customer booking forms.
-    //
-    // How to use it in a form:
-    //     seatMap.LoadSeats(controllerObj.GetSeatMap(screeningId));
-    //     List<int> chosen = seatMap.SelectedSeatIds;
-    // and handle the SelectionChanged event to update the price shown.
+    // Reusable seat map control (buttons colored by seat status)
     public class SeatMapControl : UserControl
     {
         List<int> selectedSeatIds = new List<int>();
         ToolTip seatToolTip = new ToolTip();
 
-        // Fires every time a seat is chosen or un-chosen
         public event EventHandler SelectionChanged;
 
         public SeatMapControl()
@@ -27,14 +20,11 @@ namespace CinemaBooking
             BorderStyle = BorderStyle.FixedSingle;
         }
 
-        // The SeatIDs the user has chosen
         public List<int> SelectedSeatIds
         {
             get { return selectedSeatIds; }
         }
 
-        // Draws the seats. The table needs the columns SeatID, RowLabel, SeatNumber, CategoryName, SeatPrice and Status
-        // (Controller.GetSeatMap returns exactly that).
         public void LoadSeats(DataTable seats)
         {
             Controls.Clear();
@@ -42,7 +32,6 @@ namespace CinemaBooking
             if (seats == null)
                 return;
 
-            // Every row label gets its own line, in the order they come
             List<string> rows = new List<string>();
             foreach (DataRow r in seats.Rows)
             {

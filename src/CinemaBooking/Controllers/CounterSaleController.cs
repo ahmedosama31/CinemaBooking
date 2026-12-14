@@ -4,10 +4,8 @@ using System.Data;
 
 namespace CinemaBooking
 {
-    // Hold seats, the seat map, and the clerk's counter sale.
     public partial class Controller
     {
-        // Upcoming screenings with their free seats. Empty search = all of them.
         public DataTable GetUpcomingScreenings(string search)
         {
             string query = "SELECT s.ScreeningID, s.Title AS Movie, s.HallName AS Hall, s.StartsAt AS [Starts At], " +
@@ -22,8 +20,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // The seats of one screening for the seat map, with each seat's price (see vw_SeatPrice).
-        // A hold whose 10 minutes are over is shown as AVAILABLE.
         public DataTable GetSeatMap(int screeningId)
         {
             string query = "SELECT SeatID, RowLabel, SeatNumber, CategoryName, BasePrice, Surcharge, RulesAmount, SeatPrice, Status " +
@@ -32,7 +28,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // Active customer accounts whose name or email contains the search text, or whose phone is the search text.
         public DataTable SearchCustomers(string search)
         {
             string query = "SELECT AccountID, FullName + ' (' + ISNULL(Phone, Email) + ')' AS DisplayName " +
@@ -44,8 +39,7 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // Holds the seats for 10 minutes (see sp_HoldSeats). Returns the new booking number, or 0 if it failed.
-        // Online: customerId set, soldById null. Counter: soldById set, and either customerId or walk-in name and phone.
+        // Online: customerId set; Counter: soldById set with customerId or walk-in name/phone
         public int HoldSeats(int screeningId, List<int> seatIds, int? customerId, int? soldById,
                              string walkInName, string walkInPhone, string promoCode)
         {

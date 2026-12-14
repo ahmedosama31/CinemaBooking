@@ -4,8 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: create auditoriums, manage seat categories and surcharges (audited),
-    // add seats, and mark seats damaged or repaired.
     public partial class HallsSeatsForm : Form
     {
         Controller controllerObj;

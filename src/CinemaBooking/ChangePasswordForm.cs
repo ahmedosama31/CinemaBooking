@@ -3,8 +3,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Any signed-in user (customer, clerk or admin) changes their own password.
-    // Opened from every main menu.
     public partial class ChangePasswordForm : Form
     {
         Controller controllerObj;
@@ -43,7 +41,7 @@ namespace CinemaBooking
                 return;
             }
 
-            // 0 rows changed means the current password was wrong
+            // 0 rows affected means the current password didn't match
             int result = controllerObj.ChangePassword(CurrentUser.AccountID, currentTextBox.Text, newTextBox.Text);
             if (result > 0)
             {

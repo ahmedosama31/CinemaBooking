@@ -3,7 +3,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Customer: see all my bookings, the tickets of the selected one, and cancel it.
     public partial class MyBookingsForm : Form
     {
         Controller controllerObj;
@@ -29,7 +28,6 @@ namespace CinemaBooking
             }
         }
 
-        // Show the tickets of the booking the user clicked on
         private void bookingsGrid_SelectionChanged(object sender, EventArgs e)
         {
             if (bookingsGrid.CurrentRow == null || bookingsGrid.CurrentRow.Cells["Booking No"].Value == null)
@@ -63,7 +61,6 @@ namespace CinemaBooking
 
             int bookingId = Convert.ToInt32(bookingsGrid.CurrentRow.Cells["Booking No"].Value);
 
-            // ShowDialog waits until the cancel form is closed, then the list is loaded again
             CancelBookingForm form = new CancelBookingForm(bookingId);
             form.ShowDialog();
             LoadBookings();

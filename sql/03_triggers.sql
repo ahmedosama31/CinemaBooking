@@ -1,16 +1,9 @@
--- 03_triggers.sql
--- Triggers: role checks on every link to an account, and the audit log can't be edited or deleted.
--- Run with CinemaDB selected. Each member adds their own objects under a comment with the feature name.
+-- Triggers for account role checks and audit log protection
 
 USE CinemaDB;
 GO
 
--- ===== Role checks =====
--- A CHECK constraint can only look at its own row, so it cannot see the role of the linked account.
--- These triggers look the role up in Account every time a link is saved, and cancel the change
--- (THROW rolls back the statement) when the linked account has the wrong role.
-
--- Booking: the customer must be a CUSTOMER account, the seller must be a CLERK.
+-- Booking role check
 CREATE TRIGGER trg_Booking_CheckRoles
 ON Booking
 AFTER INSERT, UPDATE
@@ -28,7 +21,7 @@ BEGIN
 END
 GO
 
--- Payment: the account that recorded a counter payment must be a CLERK.
+-- Payment role check
 CREATE TRIGGER trg_Payment_CheckRoles
 ON Payment
 AFTER INSERT, UPDATE
@@ -41,7 +34,7 @@ BEGIN
 END
 GO
 
--- Ticket: the account that validated (admitted) a ticket must be a CLERK.
+-- Ticket role check
 CREATE TRIGGER trg_Ticket_CheckRoles
 ON Ticket
 AFTER INSERT, UPDATE
@@ -54,7 +47,7 @@ BEGIN
 END
 GO
 
--- Account: a staff account can only be created by an ADMIN, and an account's role never changes.
+-- Account creator role check and role immutability
 CREATE TRIGGER trg_Account_CheckRoles
 ON Account
 AFTER INSERT, UPDATE
@@ -72,9 +65,7 @@ BEGIN
 END
 GO
 
--- AuditLog: the actor must be a CLERK or an ADMIN, and the target must be a real row.
--- TargetType + TargetReference cannot be a foreign key (it points to a different table for each type),
--- so this trigger checks that a row with that ID exists in the table named by TargetType.
+-- AuditLog actor role and target existence check
 CREATE TRIGGER trg_AuditLog_CheckInsert
 ON AuditLog
 AFTER INSERT
@@ -96,8 +87,7 @@ BEGIN
 END
 GO
 
--- ===== Audit log can't be edited =====
--- INSTEAD OF runs in place of the UPDATE or DELETE, so the row is never changed.
+-- Prevent updates and deletes on AuditLog
 CREATE TRIGGER trg_AuditLog_NoChanges
 ON AuditLog
 INSTEAD OF UPDATE, DELETE

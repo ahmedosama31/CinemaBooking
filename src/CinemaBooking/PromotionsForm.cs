@@ -3,7 +3,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: create, edit and deactivate promo codes and inspect confirmed usage counts (audited).
     public partial class PromotionsForm : Form
     {
         Controller controllerObj;
@@ -144,7 +143,7 @@ namespace CinemaBooking
             validToPicker.Value = DateTime.Today.AddMonths(1);
             limitNum.Value = 100;
             activeCheck.Checked = true;
-            usedValueLbl.Text = "Paid uses: —";
+            usedValueLbl.Text = "Paid uses: -";
         }
 
         private void PromotionsForm_FormClosed(object sender, FormClosedEventArgs e)

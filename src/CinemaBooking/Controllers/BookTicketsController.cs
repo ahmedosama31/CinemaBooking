@@ -4,11 +4,9 @@ using System.Data;
 
 namespace CinemaBooking
 {
-    // Customer booking: browse movies, pick a screening, check a promo code, and the hold timer.
-    // The seat map and holding the seats are in CounterSaleController (GetSeatMap, HoldSeats).
     public partial class Controller
     {
-        // Published movies whose title contains the search text. genreId 0 = every genre.
+        // genreId = 0 returns all genres
         public DataTable SearchMovies(string title, int genreId)
         {
             string query =
@@ -25,7 +23,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // Upcoming screenings of one movie, with free seats and the cheapest seat price.
         public DataTable GetMovieScreenings(int movieId)
         {
             string query =
@@ -39,7 +36,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // The pricing rules that apply to a screening, for the price breakdown
         public DataTable GetScreeningRules(int screeningId)
         {
             string query = "SELECT RuleName, AdjustmentAmount FROM vw_ScreeningMatchingRules " +
@@ -48,8 +44,7 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // The discount % of a promo code that can be used now (active, in its dates, uses left), or -1 if it can't.
-        // A use = a booking with a successful payment.
+        // Returns promo discount % or -1 if invalid/expired/used up
         public decimal GetPromoDiscount(string code)
         {
             string query =
@@ -64,7 +59,7 @@ namespace CinemaBooking
             return Convert.ToDecimal(result);
         }
 
-        // Seconds left on a booking's hold, by the database clock (0 when it is over).
+        // Seconds left on hold using the DB clock
         public int GetHoldSecondsLeft(int bookingId)
         {
             string query = "SELECT DATEDIFF(SECOND, GETDATE(), MIN(HoldExpiresAt)) FROM SeatAllocation " +

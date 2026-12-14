@@ -4,7 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: cancel a future scheduled screening, refunding all paid bookings and blocking seats (audited).
     public partial class CancelScreeningForm : Form
     {
         Controller controllerObj;

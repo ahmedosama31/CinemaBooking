@@ -4,8 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // First form of the app. Checks the username and password (as a SHA-256 hash), fills CurrentUser,
-    // and OpenMenu() then shows the menu for the role. New customers can open the sign up form from here.
     public partial class LoginForm : Form
     {
         Controller controllerObj;
@@ -27,7 +25,6 @@ namespace CinemaBooking
             DataTable dt = controllerObj.Login(usernameTextBox.Text.Trim(), passwordTextBox.Text);
             if (dt == null)
             {
-                // The same message for every failure, so nobody can find out which usernames exist
                 MessageBox.Show("Wrong username or password, or the account is deactivated.");
                 passwordTextBox.Text = "";
                 return;
@@ -42,7 +39,6 @@ namespace CinemaBooking
             OpenMenu();
         }
 
-        // A new customer creates an account, then signs in with it here
         private void signUpButton_Click(object sender, EventArgs e)
         {
             SignUpForm form = new SignUpForm();
@@ -55,8 +51,7 @@ namespace CinemaBooking
                 controllerObj.TerminateConnection();
         }
 
-        // Opens the main menu for the signed-in user's role.
-        // The login form hides while the menu is open, and comes back when the user signs out.
+        // Hide login while the role menu is open; sign out when it closes
         private void OpenMenu()
         {
             Form menu;
@@ -70,7 +65,6 @@ namespace CinemaBooking
             this.Hide();
             menu.ShowDialog();
 
-            // The menu was closed: sign out and show the login form again.
             CurrentUser.Logout();
             usernameTextBox.Text = "";
             passwordTextBox.Text = "";

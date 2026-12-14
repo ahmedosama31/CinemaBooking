@@ -3,7 +3,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // A new customer creates their own account. Opened from the login form.
     public partial class SignUpForm : Form
     {
         Controller controllerObj;
@@ -25,7 +24,6 @@ namespace CinemaBooking
             string email = emailTextBox.Text.Trim();
             string phone = phoneTextBox.Text.Trim();
 
-            // Check the input before calling the database
             if (fullName == "" || username == "" || email == "" || passwordTextBox.Text == "")
             {
                 MessageBox.Show("Please fill in your name, username, email and password.");

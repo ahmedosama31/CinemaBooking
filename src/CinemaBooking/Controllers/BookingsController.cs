@@ -3,10 +3,8 @@ using System.Data;
 
 namespace CinemaBooking
 {
-    // My bookings, find booking and cancel booking.
     public partial class Controller
     {
-        // All bookings of one customer, newest screening first.
         public DataTable GetMyBookings(int accountId)
         {
             string query = "SELECT BookingID AS [Booking No], Title AS Movie, HallName AS Hall, StartsAt AS [Starts At], " +
@@ -16,7 +14,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // Bookings whose number or customer phone is the search text, or whose customer name or email contains it.
         public DataTable FindBookings(string search)
         {
             string query = "SELECT BookingID AS [Booking No], CustomerName AS Customer, CustomerPhone AS Phone, " +
@@ -32,7 +29,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // The tickets of one booking.
         public DataTable GetBookingTickets(int bookingId)
         {
             string query = "SELECT TicketID AS [Ticket No], RowLabel AS [Row], SeatNumber AS Seat, " +
@@ -42,7 +38,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // One booking, for the cancel form.
         public DataTable GetBookingDetails(int bookingId)
         {
             string query = "SELECT * FROM vw_BookingDetails WHERE BookingID = @BookingID;";
@@ -50,7 +45,6 @@ namespace CinemaBooking
             return dbMan.ExecuteReader(query, p);
         }
 
-        // Cancels the booking (see sp_CancelBooking). Returns 0 if it failed; the reason is shown in a message.
         public int CancelBooking(int bookingId, int actorAccountId)
         {
             string query = "EXEC sp_CancelBooking @BookingID, @ActorAccountID;";

@@ -4,8 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Shows one booking and the refund it will get, and cancels it when the user confirms.
-    // Opened from My bookings (customer) and Find booking (clerk).
     public partial class CancelBookingForm : Form
     {
         Controller controllerObj;
@@ -32,7 +30,6 @@ namespace CinemaBooking
 
             DataRow row = dt.Rows[0];
 
-            // A paid booking gets its full payment back, an unpaid one has nothing to refund
             if (row["PaidAmount"] == DBNull.Value)
                 refundText = "No refund (not paid)";
             else
@@ -51,7 +48,6 @@ namespace CinemaBooking
 
         private void confirmBtn_Click(object sender, EventArgs e)
         {
-            // The procedure checks the rules (not started, no used ticket...) and shows the reason if it fails
             int result = controllerObj.CancelBooking(bookingId, CurrentUser.AccountID);
             if (result > 0)
             {

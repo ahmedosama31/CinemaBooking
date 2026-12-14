@@ -4,7 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: create, edit and activate/deactivate pricing rules (all changes audited).
     public partial class PricingRulesForm : Form
     {
         Controller controllerObj;

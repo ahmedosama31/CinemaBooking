@@ -4,21 +4,13 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Pays one booking whose seats are held (simulated payment, no real money).
-    // Opened after checkout, with the booking number:
-    //     PaymentForm form = new PaymentForm(bookingId);
-    //     form.ShowDialog();
-    //     if (form.PaymentSucceeded) { ... }
-    // A customer pays by card. A clerk at the counter can take card or cash.
-    // The card number is only checked for length here; it is never saved.
     public partial class PaymentForm : Form
     {
         Controller controllerObj;
         int bookingId;
-        decimal quotedTotal;          // the total shown to the user, sent to the procedure as the accepted total
-        int secondsLeft = 0;          // time left on the seat hold, by the database clock
+        decimal quotedTotal;
+        int secondsLeft = 0;
 
-        // True after a successful payment, so the form that opened this one knows the booking is paid
         public bool PaymentSucceeded { get; private set; }
 
         public PaymentForm(int bookingId)
@@ -31,7 +23,7 @@ namespace CinemaBooking
         {
             controllerObj = new Controller();
 
-            // Customers pay online by card; cash is only taken by a clerk at the counter
+            // Cash is only allowed for clerks at the counter
             methodCombo.Items.Add("Card");
             if (CurrentUser.Role == "CLERK")
                 methodCombo.Items.Add("Cash");
@@ -39,7 +31,7 @@ namespace CinemaBooking
 
             controllerObj.ReleaseExpiredHolds();
 
-            // Price the booking from the current prices first, so the total shown is the one that will be charged
+            // Re-quote from current prices before charging
             bool canPay = true;
             DataTable dt = controllerObj.GetBookingForPayment(bookingId);
             if (dt != null && dt.Rows[0]["Status"].ToString() == "PENDING")
@@ -59,8 +51,6 @@ namespace CinemaBooking
             }
         }
 
-        // Shows the booking, its seats and the time left. Called again after every payment attempt,
-        // because the total, the promo code or the status may have changed.
         private void LoadBooking()
         {
             DataTable dt = controllerObj.GetBookingForPayment(bookingId);
@@ -88,7 +78,6 @@ namespace CinemaBooking
                 "Promo code:  " + promo + "\n" +
                 "Total to pay:  " + quotedTotal + " EGP";
 
-            // The seats of the booking and when their hold runs out
             seatsGrid.DataSource = controllerObj.GetHeldSeats(bookingId);
 
             if (status == "CONFIRMED")
@@ -106,7 +95,6 @@ namespace CinemaBooking
             }
             else
             {
-                // Seconds left by the database clock, the same clock the procedures use
                 secondsLeft = controllerObj.GetHoldSecondsLeft(bookingId);
                 payButton.Enabled = true;
                 holdTimer.Start();
@@ -114,7 +102,6 @@ namespace CinemaBooking
             }
         }
 
-        // Runs every second while the booking is waiting for payment
         private void holdTimer_Tick(object sender, EventArgs e)
         {
             secondsLeft--;
@@ -152,14 +139,14 @@ namespace CinemaBooking
                     MessageBox.Show("Please enter the 16-digit card number.");
                     return;
                 }
-                // Simulated bank answer: a card number ending in 0000 is declined
+                // Card ending in 0000 simulates a decline
                 cardApproved = !card.EndsWith("0000");
             }
 
             DataTable result = controllerObj.PayBooking(bookingId, CurrentUser.AccountID, method, cardApproved, quotedTotal);
             if (result == null)
             {
-                // Refused: the reason was shown. Reload, because the booking may now have a new total to accept.
+                // Reload in case price or promo changed
                 LoadBooking();
                 return;
             }
@@ -176,7 +163,6 @@ namespace CinemaBooking
             cardTextBox.Text = "";
             LoadBooking();
 
-            // List the ticket numbers (the references the customer shows at the door)
             string ticketNumbers = "";
             DataTable tickets = ticketsGrid.DataSource as DataTable;
             if (tickets != null)

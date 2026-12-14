@@ -1,16 +1,9 @@
--- 04_procedures.sql
--- Stored procedures for actions with several steps that must all happen or none (hold, pay, cancel, create screening...).
--- Run with CinemaDB selected. Each member adds their own objects under a comment with the feature name.
+-- Stored procedures
 
 USE CinemaDB;
 GO
 
--- ===== Cancel booking =====
--- Cancels a whole booking, by the customer who owns it or by a clerk or admin.
--- Allowed only before the screening starts and if no ticket of the booking is used.
--- In one transaction: booking -> CANCELLED, tickets -> VOID, seats freed,
--- a refund for the successful payment (if any), and an audit row when staff cancel.
--- Example: EXEC sp_CancelBooking @BookingID = 5, @ActorAccountID = 3;
+-- Cancel a booking (customer own booking, or clerk/admin with audit log)
 CREATE PROCEDURE sp_CancelBooking
     @BookingID      INT,
     @ActorAccountID INT
@@ -23,8 +16,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- Read the booking and its screening time. Lock the booking, so a payment for it
-        -- can't finish between these checks and the refund below (it waits, or this waits for it).
+        -- Lock the booking row while checking and refunding
         SELECT @Status = b.Status, @CustomerID = b.CustomerAccountID, @StartsAt = s.StartsAt
         FROM Booking b WITH (UPDLOCK, HOLDLOCK)
         JOIN Screening s ON b.ScreeningID = s.ScreeningID
@@ -86,17 +78,7 @@ BEGIN
 END
 GO
 
--- ===== Hold seats =====
--- Holds seats of one screening for 10 minutes and makes a PENDING booking. All seats or none.
--- Used online (customer books for themself) and at the counter (clerk sells to a registered customer or a walk-in).
---   Online:             @CustomerAccountID set, @SoldByAccountID NULL
---   Counter, registered: @CustomerAccountID and @SoldByAccountID set
---   Counter, walk-in:    @WalkInName, @WalkInPhone and @SoldByAccountID set
--- @SeatIDs is a comma separated list of SeatIDs, e.g. '12,13,14'.
--- The promo code is only checked for being active and in its dates here; the usage limit is checked when paying.
--- Returns the new BookingID.
--- Example: EXEC sp_HoldSeats @ScreeningID = 10, @SeatIDs = '5,6', @CustomerAccountID = 7, @SoldByAccountID = NULL,
---                            @WalkInName = NULL, @WalkInPhone = NULL, @PromoCode = NULL;
+-- Hold seats for 10 minutes (all or none) and create a PENDING booking
 CREATE PROCEDURE sp_HoldSeats
     @ScreeningID       INT,
     @SeatIDs           NVARCHAR(1000),
@@ -115,8 +97,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- Lock the screening: a second hold on it waits here until this one finishes,
-        -- so two customers can't take the same seats
+        -- Lock screening while checking and holding seats
         SELECT @Status = Status, @StartsAt = StartsAt
         FROM Screening WITH (UPDLOCK, HOLDLOCK)
         WHERE ScreeningID = @ScreeningID;
@@ -142,8 +123,7 @@ BEGIN
                 THROW 50073, 'This promo code is not valid.', 1;
         END
 
-        -- Free the seats of this screening whose 10 minutes are over (their booking becomes EXPIRED).
-        -- A seat that was marked damaged meanwhile goes to BLOCKED.
+        -- Release expired holds for this screening first
         UPDATE Booking
         SET Status = 'EXPIRED'
         WHERE Status = 'PENDING'
@@ -157,7 +137,6 @@ BEGIN
         JOIN Seat se ON sa.SeatID = se.SeatID
         WHERE sa.ScreeningID = @ScreeningID AND sa.Status = 'HELD' AND sa.HoldExpiresAt < GETDATE();
 
-        -- The booking. The table's CHECK makes sure it is either a customer or a walk-in sold by a clerk.
         INSERT INTO Booking (ScreeningID, CustomerAccountID, SoldByAccountID, PromotionID, WalkInName, WalkInPhone)
         VALUES (@ScreeningID, @CustomerAccountID, @SoldByAccountID, @PromotionID, @WalkInName, @WalkInPhone);
 
@@ -188,11 +167,7 @@ BEGIN
 END
 GO
 
--- ===== Create screening =====
--- Schedules a screening for a published movie in an auditorium that has usable seats.
--- Rejects overlapping SCHEDULED screenings in the same auditorium (back-to-back is allowed).
--- Creates one SeatAllocation row per physical seat (AVAILABLE if usable, BLOCKED if damaged).
--- Example: EXEC sp_CreateScreening @MovieID = 1, @AuditoriumID = 1, @StartsAt = '2026-12-20 18:00', @Format = '2D', @BasePrice = 120;
+-- Create a screening (rejects overlaps in the same auditorium) and create its seat allocations
 CREATE PROCEDURE sp_CreateScreening
     @MovieID      INT,
     @AuditoriumID INT,
@@ -225,8 +200,7 @@ BEGIN
         IF @IsPublished = 0
             THROW 50014, 'Only published movies can be scheduled.', 1;
 
-        -- Lock the hall: a second scheduling in it waits here until this one finishes,
-        -- so two overlapping screenings can't both pass the overlap check
+        -- Lock auditorium during overlap check
         SELECT @HallExists = AuditoriumID
         FROM Auditorium WITH (UPDLOCK, HOLDLOCK)
         WHERE AuditoriumID = @AuditoriumID;
@@ -270,11 +244,7 @@ BEGIN
 END
 GO
 
--- ===== Cancel screening =====
--- Cancels a future SCHEDULED screening: blocks all its seats, cancels all its bookings,
--- voids all their tickets (including USED tickets), refunds all unrefunded succeeded payments,
--- and writes an AuditLog row in the same transaction.
--- Example: EXEC sp_CancelScreening @ScreeningID = 10, @ActorAccountID = 1;
+-- Cancel a future screening, refund all paid bookings, and log to AuditLog
 CREATE PROCEDURE sp_CancelScreening
     @ScreeningID    INT,
     @ActorAccountID INT
@@ -345,10 +315,7 @@ BEGIN
 END
 GO
 
--- ===== Damaged / repaired seats & adding seats =====
--- Marks a seat damaged (IsUsable = 0) or repaired (IsUsable = 1) and updates future SCHEDULED screenings.
--- Held or sold seats remain untouched; past screenings are never modified.
--- Example: EXEC sp_SetSeatUsability @SeatID = 8, @IsUsable = 1;
+-- Mark a seat damaged or repaired and update future scheduled screenings
 CREATE PROCEDURE sp_SetSeatUsability
     @SeatID   INT,
     @IsUsable BIT
@@ -403,7 +370,7 @@ BEGIN
 END
 GO
 
--- Adds a physical seat to an auditorium and creates AVAILABLE allocations for future scheduled screenings.
+-- Add a seat and create AVAILABLE allocations for future screenings
 CREATE PROCEDURE sp_AddSeat
     @AuditoriumID INT,
     @CategoryID   INT,
@@ -441,9 +408,7 @@ BEGIN
 END
 GO
 
--- ===== Audited admin price & promotion updates =====
-
--- Updates a scheduled screening's BasePrice and writes an AuditLog entry.
+-- Update screening base price (audited)
 CREATE PROCEDURE sp_UpdateScreeningBasePrice
     @ScreeningID    INT,
     @NewBasePrice   DECIMAL(10,2),
@@ -492,7 +457,7 @@ BEGIN
 END
 GO
 
--- Updates a seat category's name and surcharge, auditing surcharge changes.
+-- Update seat category (audits surcharge changes)
 CREATE PROCEDURE sp_UpdateSeatCategory
     @CategoryID     INT,
     @Name           NVARCHAR(50),
@@ -540,7 +505,7 @@ BEGIN
 END
 GO
 
--- Creates a pricing rule and logs it in AuditLog.
+-- Create pricing rule (audited)
 CREATE PROCEDURE sp_CreatePricingRule
     @Name             NVARCHAR(100),
     @ValidFrom        DATE,
@@ -590,7 +555,7 @@ BEGIN
 END
 GO
 
--- Updates a pricing rule and logs the change in AuditLog.
+-- Update pricing rule (audited)
 CREATE PROCEDURE sp_UpdatePricingRule
     @RuleID           INT,
     @Name             NVARCHAR(100),
@@ -650,7 +615,7 @@ BEGIN
 END
 GO
 
--- Creates a promotion code and logs it in AuditLog.
+-- Create promotion (audited)
 CREATE PROCEDURE sp_CreatePromotion
     @Code            NVARCHAR(30),
     @Occasion        NVARCHAR(100),
@@ -698,7 +663,7 @@ BEGIN
 END
 GO
 
--- Updates a promotion code (preventing UsageLimit below paid uses) and logs it in AuditLog.
+-- Update promotion (audited, prevents lowering limit below paid uses)
 CREATE PROCEDURE sp_UpdatePromotion
     @PromotionID     INT,
     @Occasion        NVARCHAR(100),
@@ -766,10 +731,7 @@ BEGIN
 END
 GO
 
--- ===== Accounts =====
--- Deactivates a staff account (clerk or admin) and writes the audit row in the same transaction.
--- A deactivated account can no longer log in, but all its history stays.
--- Example: EXEC sp_DeactivateAccount @TargetAccountID = 3, @ActorAccountID = 1;
+-- Deactivate a staff account (audited)
 CREATE PROCEDURE sp_DeactivateAccount
     @TargetAccountID INT,
     @ActorAccountID  INT
@@ -794,8 +756,6 @@ BEGIN
         IF @TargetAccountID = @ActorAccountID
             THROW 50103, 'You cannot deactivate your own account.', 1;
 
-        -- The actor is an active admin and is not the target, so at least one active admin always remains.
-        -- Only an active account is changed, so two admins doing it at once can't log it twice.
         UPDATE Account SET IsActive = 0 WHERE AccountID = @TargetAccountID AND IsActive = 1;
 
         IF @@ROWCOUNT = 0
@@ -814,12 +774,7 @@ BEGIN
 END
 GO
 
--- ===== Release expired holds =====
--- A checkout holds its seats for 10 minutes. When a hold runs out without payment:
--- the booking becomes EXPIRED and its seats become AVAILABLE again (BLOCKED if the seat was marked damaged).
--- Pay runs it first, and the payment form runs it when it opens, so expired holds are never in the way.
--- (Hold seats frees the expired holds of its own screening itself.)
--- Example: EXEC sp_ReleaseExpiredHolds;
+-- Release expired 10-minute holds and mark their bookings EXPIRED
 CREATE PROCEDURE sp_ReleaseExpiredHolds
 AS
 BEGIN
@@ -854,29 +809,7 @@ BEGIN
 END
 GO
 
--- ===== Pay =====
--- Pays a PENDING booking whose seats are still held (simulated payment).
---   @ActorAccountID: the customer paying online, or the clerk taking the payment at the counter.
---   @Method:         CARD or CASH (cash only at the counter, by a clerk).
---   @CardApproved:   the simulated card result (1 = approved, 0 = declined). Ignored for cash.
---   @AcceptedTotal:  the total the user saw and agreed to pay.
---                    NULL = only get the price (a quote): the current total is saved on the booking
---                    and returned with Status QUOTED, nothing is charged. The payment form does this first.
---
--- The booking is priced again from the current prices with the pricing views (vw_SeatPrice and
--- vw_ScreeningMatchingRules), the same prices the seat map shows:
---   seat price = max(0, base price + seat surcharge + every matching pricing rule)
---   total      = sum(seat prices) - promo discount
--- If the total is not the one the user accepted (prices changed, or the promo code is no longer
--- available), nothing is charged: the new total is saved on the booking and the user is asked to accept it.
---
--- Declined card: only a FAILED payment row is saved. The seats stay held (the hold is not extended).
--- Approved:      in one transaction a ticket per seat (with its price breakdown saved on it),
---                the applied pricing rules, seats CONFIRMED, booking CONFIRMED, and a SUCCEEDED payment.
--- Only a PENDING booking can be paid, so a booking can never have two successful payments.
--- Returns one row: PaymentID, Status (QUOTED, SUCCEEDED or FAILED), Amount, Note (why the promo code was removed, if it was).
--- Example: EXEC sp_PayBooking @BookingID = 26, @ActorAccountID = 11, @Method = 'CARD', @CardApproved = 1, @AcceptedTotal = NULL;  -- quote
---          EXEC sp_PayBooking @BookingID = 26, @ActorAccountID = 11, @Method = 'CARD', @CardApproved = 1, @AcceptedTotal = 120;   -- pay
+-- Quote (@AcceptedTotal = NULL) or pay a PENDING booking and issue tickets
 CREATE PROCEDURE sp_PayBooking
     @BookingID      INT,
     @ActorAccountID INT,
@@ -915,13 +848,11 @@ BEGIN
         IF @ScreeningID IS NULL
             THROW 50114, 'Booking not found.', 1;
 
-        -- Lock the screening: paying changes its seats (HELD -> CONFIRMED), so it waits for a hold
-        -- or another payment on the same screening to finish first, like hold seats does
+        -- Lock screening and booking
         SELECT @StartsAt = StartsAt, @ScreeningStatus = Status
         FROM Screening WITH (UPDLOCK, HOLDLOCK)
         WHERE ScreeningID = @ScreeningID;
 
-        -- Lock the booking too, so a cancellation of it waits until the payment is done
         SELECT @Status = Status, @CustomerID = CustomerAccountID, @PromotionID = PromotionID
         FROM Booking WITH (UPDLOCK, HOLDLOCK)
         WHERE BookingID = @BookingID;
@@ -946,16 +877,13 @@ BEGIN
                    WHERE BookingID = @BookingID AND (Status <> 'HELD' OR HoldExpiresAt < GETDATE()))
             THROW 50117, 'The 10-minute seat hold has run out. Please choose the seats again.', 1;
 
-        -- ----- Price the booking again from the current prices -----
-
-        -- Sum of the seat prices of the booking (vw_SeatPrice: base price + surcharge + matching rules, never below 0)
+        -- Re-price using vw_SeatPrice
         SELECT @Subtotal = SUM(sp.SeatPrice)
         FROM vw_SeatPrice sp
         JOIN SeatAllocation sa ON sp.AllocationID = sa.AllocationID
         WHERE sa.BookingID = @BookingID;
 
-        -- Promo code: lock it, then check that it is active, valid now, and under its usage limit.
-        -- A use = a booking with a successful payment (refunds do not give the use back).
+        -- Lock promotion and check usage limit
         SET @Discount = 0;
         IF @PromotionID IS NOT NULL
         BEGIN
@@ -1014,7 +942,7 @@ BEGIN
         IF @ActorRole = 'CLERK'
             SET @RecordedBy = @ActorAccountID;
 
-        -- ----- Declined card: save the failed attempt only -----
+        -- Declined card: log failed attempt only
         IF @Method = 'CARD' AND @CardApproved = 0
         BEGIN
             INSERT INTO Payment (BookingID, RecordedByAccountID, Amount, Method, Status)
@@ -1027,10 +955,7 @@ BEGIN
             RETURN;
         END
 
-        -- ----- Approved: tickets, seats, booking and payment together -----
-
-        -- One ticket per seat, with its price breakdown saved (never recomputed later).
-        -- Each ticket carries its share of the promo discount, in proportion to its seat price.
+        -- Issue tickets with saved prices and proportional discount
         INSERT INTO Ticket (BookingID, AllocationID, BasePriceAtSale, SurchargeAtSale, ChargedPrice)
         SELECT @BookingID, sp.AllocationID, sp.BasePrice, sp.Surcharge,
                CASE WHEN @Subtotal = 0 THEN 0 ELSE ROUND(sp.SeatPrice * @Total / @Subtotal, 2) END
@@ -1038,7 +963,7 @@ BEGIN
         JOIN SeatAllocation sa ON sp.AllocationID = sa.AllocationID
         WHERE sa.BookingID = @BookingID;
 
-        -- Rounding: put the few piastres left over on the most expensive ticket, so the tickets add up to the total
+        -- Adjust rounding difference on highest-priced ticket
         SELECT @Remainder = @Total - SUM(ChargedPrice) FROM Ticket WHERE BookingID = @BookingID;
         UPDATE Ticket
         SET ChargedPrice = ChargedPrice + @Remainder
@@ -1080,12 +1005,7 @@ BEGIN
 END
 GO
 
--- ===== Ticket validation =====
--- A clerk admits a ticket at the door and marks it USED (once).
--- Admission opens 30 minutes before the start and closes when the screening ends.
--- The ticket must be VALID, its booking CONFIRMED (paid) and its screening SCHEDULED.
--- Returns the admitted ticket's details (movie, hall, seat) to show to the clerk.
--- Example: EXEC sp_ValidateTicket @TicketID = 25, @ClerkAccountID = 3;
+-- Validate a ticket at admission (30 min before StartsAt until EndsAt)
 CREATE PROCEDURE sp_ValidateTicket
     @TicketID       INT,
     @ClerkAccountID INT
@@ -1139,7 +1059,6 @@ BEGIN
         IF GETDATE() >= @EndsAt
             THROW 50137, 'This screening has already ended.', 1;
 
-        -- Only a VALID ticket is changed, so if two clerks scan it at the same moment only one admits it
         UPDATE Ticket
         SET Status = 'USED', UsedAt = GETDATE(), ValidatedByAccountID = @ClerkAccountID
         WHERE TicketID = @TicketID AND Status = 'VALID';

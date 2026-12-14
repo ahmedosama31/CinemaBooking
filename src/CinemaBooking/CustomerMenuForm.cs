@@ -3,10 +3,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Main menu for customers. Each button opens the form of one task.
-    // When you build your form, replace the MessageBox in your button with:
-    //     YourForm form = new YourForm();
-    //     form.Show();
     public partial class CustomerMenuForm : Form
     {
         public CustomerMenuForm()
@@ -35,7 +31,6 @@ namespace CinemaBooking
 
         private void signOutButton_Click(object sender, EventArgs e)
         {
-            // Closing the menu takes the user back to the login form.
             this.Close();
         }
     }

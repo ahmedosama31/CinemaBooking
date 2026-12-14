@@ -3,7 +3,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: see all staff accounts, create clerks and other admins, and deactivate staff (audited).
     public partial class StaffAccountsForm : Form
     {
         Controller controllerObj;
@@ -16,15 +15,16 @@ namespace CinemaBooking
         private void StaffAccountsForm_Load(object sender, EventArgs e)
         {
             controllerObj = new Controller();
-            roleCombo.SelectedIndex = 0;   // Clerk
+            roleCombo.SelectedIndex = 0;
             LoadStaff();
         }
 
         private void LoadStaff()
         {
             staffGrid.DataSource = controllerObj.GetStaffAccountList();
+            // Keep AccountID hidden in the grid
             if (staffGrid.Columns["AccountID"] != null)
-                staffGrid.Columns["AccountID"].Visible = false;   // used by the code, never shown
+                staffGrid.Columns["AccountID"].Visible = false;
         }
 
         private void createButton_Click(object sender, EventArgs e)
@@ -109,7 +109,6 @@ namespace CinemaBooking
             if (answer != DialogResult.Yes)
                 return;
 
-            // The procedure deactivates the account and writes the audit row together
             int result = controllerObj.DeactivateAccount(accountId, CurrentUser.AccountID);
             if (result > 0)
             {

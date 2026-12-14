@@ -3,7 +3,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Clerk: find a booking by its number or by the customer's name, phone or email, see its tickets, and cancel it.
     public partial class FindBookingForm : Form
     {
         Controller controllerObj;
@@ -43,7 +42,6 @@ namespace CinemaBooking
             }
         }
 
-        // Show the tickets of the booking the clerk clicked on
         private void bookingsGrid_SelectionChanged(object sender, EventArgs e)
         {
             if (bookingsGrid.CurrentRow == null || bookingsGrid.CurrentRow.Cells["Booking No"].Value == null)
@@ -77,7 +75,6 @@ namespace CinemaBooking
 
             int bookingId = Convert.ToInt32(bookingsGrid.CurrentRow.Cells["Booking No"].Value);
 
-            // ShowDialog waits until the cancel form is closed, then the results are loaded again
             CancelBookingForm form = new CancelBookingForm(bookingId);
             form.ShowDialog();
             if (searchTxtbox.Text.Trim() != "")

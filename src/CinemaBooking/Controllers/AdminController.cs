@@ -4,11 +4,9 @@ using System.Data;
 
 namespace CinemaBooking
 {
-    // Admin setup (movies, genres, halls, seat categories, seats, screenings,
-    // pricing rules, promotions) and cancel screening.
     public partial class Controller
     {
-        // ===== Movies & genres =====
+        // Movies & genres
 
         public DataTable GetAllMovies()
         {
@@ -111,7 +109,7 @@ namespace CinemaBooking
             return rows;
         }
 
-        // ===== Auditoriums, seat categories and seats =====
+        // Auditoriums, seat categories and seats
 
         public DataTable GetAuditoriums()
         {
@@ -193,7 +191,7 @@ namespace CinemaBooking
             return dbMan.ExecuteNonQuery(query, p);
         }
 
-        // ===== Screenings & cancel screening =====
+        // Screenings & cancel screening
 
         public DataTable GetAllScreenings()
         {
@@ -266,7 +264,7 @@ namespace CinemaBooking
             return dbMan.ExecuteNonQuery(query, p);
         }
 
-        // ===== Pricing rules =====
+        // Pricing rules
 
         public DataTable GetPricingRules()
         {
@@ -324,9 +322,9 @@ namespace CinemaBooking
             return dbMan.ExecuteNonQuery(query, p);
         }
 
-        // ===== Promotions =====
+        // Promotions
 
-        // Used = bookings with a successful payment (a refund does not give the use back).
+        // Counts bookings with a succeeded payment (refunds don't restore a use)
         public DataTable GetPromotionsWithUsage()
         {
             string query =
@@ -351,7 +349,7 @@ namespace CinemaBooking
                 { "@Occasion", occasion.Trim() },
                 { "@DiscountPercent", discountPercent },
                 { "@ValidFrom", validFrom.Date },
-                { "@ValidTo", validTo.Date.AddDays(1).AddSeconds(-1) },   // the code works until the end of that day
+                { "@ValidTo", validTo.Date.AddDays(1).AddSeconds(-1) }, // valid through end of day
                 { "@UsageLimit", usageLimit },
                 { "@ActorAccountID", actorAccountId }
             };
@@ -369,7 +367,7 @@ namespace CinemaBooking
                 { "@Occasion", occasion.Trim() },
                 { "@DiscountPercent", discountPercent },
                 { "@ValidFrom", validFrom.Date },
-                { "@ValidTo", validTo.Date.AddDays(1).AddSeconds(-1) },   // the code works until the end of that day
+                { "@ValidTo", validTo.Date.AddDays(1).AddSeconds(-1) }, // valid through end of day
                 { "@UsageLimit", usageLimit },
                 { "@IsActive", isActive },
                 { "@ActorAccountID", actorAccountId }

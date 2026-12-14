@@ -5,7 +5,6 @@ using System.Windows.Forms.DataVisualization.Charting;
 
 namespace CinemaBooking
 {
-    // Admin: pick a report and a date range, see it in the grid and as a chart.
     public partial class ReportsForm : Form
     {
         Controller controllerObj;
@@ -19,22 +18,21 @@ namespace CinemaBooking
         {
             controllerObj = new Controller();
 
-            reportCombo.Items.Add("Sales per day / week");          // statistical
-            reportCombo.Items.Add("Occupancy per screening");       // statistical
-            reportCombo.Items.Add("Sales and refunds per movie");   // detailed
-            reportCombo.Items.Add("Sales and refunds per genre");   // detailed
-            reportCombo.Items.Add("Promo code usage");              // detailed
-            reportCombo.Items.Add("Clerk activity");                // detailed
-            reportCombo.Items.Add("Manager dashboard");             // managerial
+            reportCombo.Items.Add("Sales per day / week");
+            reportCombo.Items.Add("Occupancy per screening");
+            reportCombo.Items.Add("Sales and refunds per movie");
+            reportCombo.Items.Add("Sales and refunds per genre");
+            reportCombo.Items.Add("Promo code usage");
+            reportCombo.Items.Add("Clerk activity");
+            reportCombo.Items.Add("Manager dashboard");
             reportCombo.SelectedIndex = 0;
             groupingCombo.SelectedIndex = 0;
 
-            // Default range: the last 30 days
             fromPicker.Value = DateTime.Today.AddDays(-30);
             toPicker.Value = DateTime.Today;
         }
 
-        // "Per day / week" only matters for the first report
+        // Day/week grouping only applies to the first report
         private void reportCombo_SelectedIndexChanged(object sender, EventArgs e)
         {
             groupingCombo.Enabled = (reportCombo.SelectedIndex == 0);
@@ -51,7 +49,7 @@ namespace CinemaBooking
             }
 
             DataTable dt = null;
-            string basis = "";      // which date each report counts by
+            string basis = "";
             string xColumn = null, yColumn = null;
             SeriesChartType chartType = SeriesChartType.Column;
 
@@ -88,7 +86,7 @@ namespace CinemaBooking
                     xColumn = "Clerk"; yColumn = "Money Collected";
                     break;
                 case 6:
-                    dt = controllerObj.ReportDashboard(from, to);   // a list of measures, no chart
+                    dt = controllerObj.ReportDashboard(from, to);
                     basis = "Money by payment and refund date, occupancy of screenings that start between the dates.";
                     break;
             }
@@ -104,7 +102,6 @@ namespace CinemaBooking
                 MessageBox.Show("No data for this report in these dates.");
         }
 
-        // One series: a bar for every row, labelled by xColumn, sized by yColumn
         private void DrawChart(DataTable dt, string xColumn, string yColumn, SeriesChartType chartType)
         {
             reportChart.Series.Clear();
@@ -121,7 +118,7 @@ namespace CinemaBooking
                 string x = r[xColumn].ToString();
                 if (r[xColumn] is DateTime)
                     x = ((DateTime)r[xColumn]).ToShortDateString();
-                // Occupancy has a bar per screening, so add its start time: "Inception (15/12 18:00)"
+                // Include start time so multiple screenings of the same movie stay distinct
                 if (dt.Columns.Contains("Starts At"))
                     x += " (" + ((DateTime)r["Starts At"]).ToString("dd/MM HH:mm") + ")";
                 double y = r[yColumn] == DBNull.Value ? 0 : Convert.ToDouble(r[yColumn]);
@@ -129,7 +126,7 @@ namespace CinemaBooking
             }
             reportChart.Series.Add(series);
 
-            // A label under every bar (slanted on column charts, so long labels fit)
+            // Show every bar label (angled on column charts)
             reportChart.ChartAreas[0].AxisX.Interval = 1;
             if (chartType == SeriesChartType.Column)
                 reportChart.ChartAreas[0].AxisX.LabelStyle.Angle = -45;

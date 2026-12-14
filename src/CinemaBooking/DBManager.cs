@@ -6,18 +6,9 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Same idea as the Lab 4 DBManager, with one change: values are passed as @parameters
-    // instead of being glued into the query string.
-    //
-    // Example:
-    //   var p = new Dictionary<string, object> { { "@Title", titleTextBox.Text } };
-    //   DataTable dt = dbMan.ExecuteReader("SELECT * FROM Movie WHERE Title LIKE '%' + @Title + '%'", p);
-    //
-    // Stored procedures are called the same way:
-    //   dbMan.ExecuteNonQuery("EXEC spCancelBooking @BookingID, @ActorID", p);
     public class DBManager
     {
-        // Change Data Source to your server name from SSMS (for example . or .\SQLEXPRESS).
+        // Set Data Source to your local SQL Server name (e.g. . or .\SQLEXPRESS)
         static string DB_Connection_String = @"Data Source=.\SQLEXPRESS;Initial Catalog=CinemaDB;Integrated Security=True";
 
         SqlConnection myConnection;
@@ -35,7 +26,6 @@ namespace CinemaBooking
             }
         }
 
-        // INSERT, UPDATE, DELETE, or a procedure that changes data. Returns the number of rows changed (0 = failed).
         public int ExecuteNonQuery(string query, Dictionary<string, object> parameters = null)
         {
             try
@@ -50,7 +40,6 @@ namespace CinemaBooking
             }
         }
 
-        // SELECT that returns rows. Returns a DataTable, or null when there are no rows.
         public DataTable ExecuteReader(string query, Dictionary<string, object> parameters = null)
         {
             try
@@ -74,7 +63,6 @@ namespace CinemaBooking
             }
         }
 
-        // SELECT that returns one value (COUNT, SUM, a new ID...). Returns null on error.
         public object ExecuteScalar(string query, Dictionary<string, object> parameters = null)
         {
             try
@@ -101,7 +89,7 @@ namespace CinemaBooking
             }
         }
 
-        // Builds the command and adds every @parameter. An empty optional value is stored as NULL.
+        // Bind @parameters (null becomes DBNull)
         SqlCommand MakeCommand(string query, Dictionary<string, object> parameters)
         {
             SqlCommand myCommand = new SqlCommand(query, myConnection);

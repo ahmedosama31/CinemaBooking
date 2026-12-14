@@ -4,7 +4,6 @@ using System.Windows.Forms;
 
 namespace CinemaBooking
 {
-    // Admin: search the audit log by dates, action, who did it, and text.
     public partial class AuditTrailForm : Form
     {
         Controller controllerObj;
@@ -22,7 +21,7 @@ namespace CinemaBooking
             toPicker.Value = DateTime.Today;
             actionCombo.SelectedIndex = 0;
 
-            // Staff list with "Everyone" (ID 0) at the top
+            // Add "Everyone" option at index 0
             DataTable staff = controllerObj.GetStaffAccounts();
             if (staff == null)
             {
