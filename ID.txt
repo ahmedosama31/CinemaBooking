@@ -1,0 +1,35 @@
+CMPS202 - Cinema Booking and Management System
+CHS - Team 7
+
+Team Members
+------------
+Ahmed Osama     1240002   Thursday 1-4   ahmed.fathy06@eng-st.cu.edu.eg
+Mostafa Ahmed   1240267   Monday 8-11    mostafa.hammad06@eng-st.cu.edu.eg
+Rana Tarek      1240307   Thursday 1-4   rana.shoaib06@eng-st.cu.edu.eg
+Ahmed Hatem     1250260   Thursday 1-4   Ahmed.Hassan072@eng-st.cu.edu.eg
+
+Work Distribution
+-----------------
+Ahmed Osama (1240002):
+- Tables script (01_tables.sql), seed data (06_seed.sql), and schema diagram
+- Screen views (vw_Schedule, vw_SeatMap, vw_BookingDetails, vw_TicketDetails)
+- Hold seats (sp_HoldSeats) and cancel booking (sp_CancelBooking)
+- Role main menus, reusable SeatMapControl, My Bookings, Find Booking, Cancel Booking, and Counter Sale forms
+
+Mostafa Ahmed (1240267):
+- Create screening (sp_CreateScreening) and cancel screening (sp_CancelScreening)
+- Damaged/repaired seats (sp_SetSeatUsability) and adding seats (sp_AddSeat)
+- Audited admin updates for screening prices, seat categories, pricing rules, and promotions
+- Admin forms: Movies & Genres, Halls & Seats, Screenings, Pricing Rules, Promotions, and Cancel Screening
+
+Rana Tarek (1240307):
+- Payment procedure (sp_PayBooking), release expired holds (sp_ReleaseExpiredHolds), and ticket validation (sp_ValidateTicket)
+- Role-check triggers and immutable audit log triggers (03_triggers.sql)
+- Accounts (SHA-256 hashing, sign up, login, change password, staff creation, sp_DeactivateAccount)
+- Forms: Login, Sign Up, Change Password, Staff Accounts, Payment, and Validate Ticket
+
+Ahmed Hatem (1250260):
+- Pricing views (vw_ScreeningMatchingRules, vw_ScreeningRulesAmount, vw_SeatPrice)
+- All 7 report procedures (05_reports.sql): sales by period, occupancy, by movie, by genre, promotion usage, clerk activity, and managerial dashboard
+- Checkout promo code check and audit trail search
+- Forms: Book Tickets (customer booking), Reports (with charts), and Audit Trail
